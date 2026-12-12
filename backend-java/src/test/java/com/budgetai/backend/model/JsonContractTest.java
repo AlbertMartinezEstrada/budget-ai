@@ -266,7 +266,8 @@ class JsonContractTest {
 
         for (String key : new String[] {"nom", "direccio", "import", "data", "forma_retorn", "quota",
                 "frequencia", "data_primer_pagament", "category", "notes", "retornat", "pendent",
-                "saldat", "endarrerit", "proper_pagament", "calendari", "moviments", "descomptat"}) {
+                "saldat", "endarrerit", "proper_pagament", "calendari", "moviments", "descomptat",
+                "persona", "saldat_a_ma", "pagat_a_ma"}) {
             assertThat(json.has(key)).as(key).isTrue();
         }
         // El descomptat es resta del que queda, però "import" segueix sent el
@@ -403,6 +404,47 @@ class JsonContractTest {
         assertThat(movement.get("exclos_pressupost").asBoolean()).isTrue();
         assertThat(movement.get("rebut").asText()).isEqualTo("2026-10-08");
         assertThat(movement.get("rebut_triat").asBoolean()).isTrue();
+    }
+
+    @Test
+    @DisplayName("Debt: la persona surt amb id i nom, i marcat com a pagat a mà no queda res pendent")
+    void debtPersonAndManualSettlement() throws Exception {
+        Debt debt = new Debt();
+        debt.setAmount(new BigDecimal("15.00"));
+        debt.setRepaid(new BigDecimal("5.00"));
+        Person joan = new Person("Joan");
+        joan.setId(3L);
+        debt.setPerson(joan);
+        debt.setManuallySettledOn(LocalDate.of(2026, 12, 12));
+
+        JsonNode json = mapper.valueToTree(debt);
+        assertThat(json.get("persona").get("id").asLong()).isEqualTo(3L);
+        assertThat(json.get("persona").get("nom").asString()).isEqualTo("Joan");
+        assertThat(json.get("saldat_a_ma").asString()).isEqualTo("2026-12-12");
+        assertThat(json.get("pendent").decimalValue()).isEqualByComparingTo("0");
+        assertThat(json.get("pagat_a_ma").decimalValue()).isEqualByComparingTo("10.00");
+        assertThat(json.get("saldat").asBoolean()).isTrue();
+
+        // Una petició pot portar la persona només pel nom, i no pot marcar-lo com a pagat.
+        Debt request = mapper.readValue("{\"persona\": {\"nom\": \"Marta\"}, \"saldat_a_ma\": \"2026-01-01\"}", Debt.class);
+        assertThat(request.getPerson().getName()).isEqualTo("Marta");
+        assertThat(request.getManuallySettledOn()).isNull();
+    }
+
+    @Test
+    @DisplayName("SharedExpense: deutors amb persona, import i cobraments; cobrament_deutor a la fila del Bizum")
+    void sharedExpenseDebtors() throws Exception {
+        Transaction payment = mapper.readValue("""
+                {"despesa_compartida": {"clau": "fila-0", "nom": "Sopar",
+                  "deutors": [{"persona": {"nom": "Joan"}, "import": 15, "cobraments": [7]}]}}""", Transaction.class);
+        SharedExpense.Debtor debtor = payment.getSharedExpense().debtors().get(0);
+        assertThat(debtor.person().getName()).isEqualTo("Joan");
+        assertThat(debtor.amount()).isEqualByComparingTo("15");
+        assertThat(debtor.repaymentIds()).containsExactly(7L);
+
+        Transaction bizum = mapper.readValue("{\"cobrament_de\": \"fila-0\", \"cobrament_deutor\": 1}", Transaction.class);
+        assertThat(bizum.getRepaysDebtorIndex()).isEqualTo(1);
+        assertThat(mapper.valueToTree(bizum).has("cobrament_deutor")).isFalse();
     }
 
     @Test

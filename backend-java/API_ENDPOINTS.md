@@ -285,6 +285,21 @@ llega con `retornat`, `descomptat`, `pendent`, `endarrerit`, `proper_pagament`,
   Con `descomptar: false` se salta (el plan se alarga un recibo); con `true`, su
   importe se resta de la deuda. 400 si algún pago eligió ese recibo.
 - `DELETE /debts/{id}/rebuts-eliminats/{data}` - Lo vuelve a poner
+- `POST /debts/{id}/saldat-a-ma` - La marca como pagada a mano, sin movimiento
+  (cuerpo opcional `{"data": "2026-12-12"}`; sin él, hoy). `pendent` pasa a 0 y
+  `pagat_a_ma` dice cuánto faltaba. 400 si ya está saldada o ya estaba marcada.
+- `DELETE /debts/{id}/saldat-a-ma` - Lo deshace. 400 si no estaba marcada.
+
+Cada deuda lleva `persona` (`{"id": 3, "nom": "Joan"}` o `null`). En `POST` y
+`PUT` se puede mandar `{"nom": "Joan"}` (la busca sin distinguir mayúsculas o la
+crea) o `{"id": 3}`; en `PUT`, `{"id": -1}` la quita. `saldat_a_ma` y
+`pagat_a_ma` son solo de lectura.
+
+### Personas
+
+- `GET /persones` - Todas, por orden alfabético: `[{"id": 3, "nom": "Joan"}]`
+- `POST /persones` - Crea una (`{"nom": "Joan"}`); si ya existe, devuelve esa.
+  400 si el nombre está vacío o pasa de 150 caracteres.
 
 Cada recibo de `calendari`: `data`, `import`, `pagat`, `eliminable` y `estat`
 (`PAGAT`, `PARCIAL`, `TOCA` —el del mes en curso, sin pagar—, `PENDENT`,
@@ -295,20 +310,27 @@ primero sin pagar.
 ### Gastos compartidos
 
 - `POST /despeses-compartides` - Comparte un pago ya guardado y le vincula los
-  Bizums que lo devuelven. Divide el pago en mi parte (cuenta) y la que me deben
-  (no cuenta), crea una deuda `EM_DEUEN` y excluye y vincula los Bizums. Devuelve
-  la deuda.
+  Bizums que lo devuelven. Divide el pago en mi parte (cuenta) y una parte por
+  persona (no cuentan), crea una deuda `EM_DEUEN` por persona y excluye y vincula
+  los Bizums de cada una a la suya. Devuelve la lista de deudas.
   ```json
-  {"moviment_id": 120, "part_meva": 10.00, "nom": "Cena", "cobraments": [121, 122, 123]}
+  {"moviment_id": 120, "nom": "Cena", "deutors": [
+    {"persona": {"nom": "Joan"}, "import": 15.00, "cobraments": [121]},
+    {"persona": {"id": 4}, "import": 25.00, "cobraments": []}
+  ]}
   ```
-  `part_meva` va de 0 a menos del importe; `nom` vacío toma la empresa del pago;
-  `cobraments` puede ir vacío si los Bizums no han llegado. 400 si el pago ya
-  está dividido, tiene deuda o es un traspaso, o si los Bizums suman más de lo
-  que me deben.
+  Mi parte es el importe menos lo que deben (puede ser 0); `nom` vacío toma la
+  empresa del pago; `cobraments` puede ir vacío si los Bizums no han llegado.
+  400 si el pago ya está dividido, tiene deuda o es un traspaso, si una persona
+  sale dos veces o sin nombre, si lo que deben pasa del importe o si los Bizums
+  de alguien suman más de lo que debe. La forma de antes
+  (`{"moviment_id", "part_meva", "nom", "cobraments"}`) sigue valiendo y crea una
+  sola deuda sin persona.
 
 Al importar, en `POST /confirm-upload` el pago lleva
-`"despesa_compartida": {"clau": "fila-3", "nom": "Cena", "part_meva": 10.00}` y
-cada Bizum `"cobrament_de": "fila-3"`. Son solo de entrada: no se devuelven.
+`"despesa_compartida": {"clau": "fila-3", "nom": "Cena", "deutors": [{"persona": {"nom": "Joan"}, "import": 15.00}]}`
+y cada Bizum `"cobrament_de": "fila-3"` y `"cobrament_deutor": 0` (la posición
+de quien lo envía en `deutors`). Son solo de entrada: no se devuelven.
 
 ---
 

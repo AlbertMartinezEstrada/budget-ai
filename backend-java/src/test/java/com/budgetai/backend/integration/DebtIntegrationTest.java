@@ -5,9 +5,11 @@ import com.budgetai.backend.controller.TransactionController;
 import com.budgetai.backend.model.Account;
 import com.budgetai.backend.model.Category;
 import com.budgetai.backend.model.Debt;
+import com.budgetai.backend.model.Person;
 import com.budgetai.backend.model.Transaction;
 import com.budgetai.backend.repository.*;
 import com.budgetai.backend.service.BudgetService;
+import com.budgetai.backend.service.PersonService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -40,6 +42,7 @@ class DebtIntegrationTest extends AbstractIntegrationTest {
     @Autowired private AccountRepository accountRepository;
     @Autowired private CategoryRepository categoryRepository;
     @Autowired private DebtRemovedReceiptRepository removedReceiptRepository;
+    @Autowired private PersonService personService;
 
     private Long accountId;
     private Long repaymentLeafId;
@@ -414,5 +417,79 @@ class DebtIntegrationTest extends AbstractIntegrationTest {
         assertThat((BigDecimal) repaymentLeaf(2026, 10).get("cost_vida_pla")).isEqualByComparingTo("100.00");
         assertThat((BigDecimal) repaymentLeaf(2026, 11).get("cost_vida_pla")).isEqualByComparingTo("0");
         assertThat(reload(debt.getId()).isSettled()).isTrue();
+    }
+
+    // ============ PERSONES I PAGAT A MÀ ============
+
+    private static Person person(Long id, String name) {
+        Person person = new Person();
+        person.setId(id);
+        person.setName(name);
+        return person;
+    }
+
+    @Test
+    @DisplayName("Un deute pot dir amb qui és: pel nom es crea la persona, i un identificador negatiu la treu")
+    void debtWithPerson() {
+        Debt request = new Debt();
+        request.setName("Entrada del pis");
+        request.setDirection(Debt.I_OWE);
+        request.setAmount(new BigDecimal("1000.00"));
+        request.setDate(LocalDate.of(2026, 9, 10));
+        request.setPerson(person(null, "Pares"));
+        Debt created = (Debt) debtController.create(request).getBody();
+
+        assertThat(created.getPerson().getName()).isEqualTo("Pares");
+        assertThat(personService.list()).extracting(Person::getName).contains("Pares");
+
+        // Sense persona a la petició, l'edició no la toca.
+        Debt rename = new Debt();
+        rename.setName("Entrada del pis (pares)");
+        assertThat(((Debt) debtController.update(created.getId(), rename).getBody()).getPerson()).isNotNull();
+
+        Debt unlink = new Debt();
+        unlink.setPerson(person(-1L, null));
+        assertThat(((Debt) debtController.update(created.getId(), unlink).getBody()).getPerson()).isNull();
+        // La persona es queda: pot tenir altres deutes.
+        assertThat(personService.list()).extracting(Person::getName).contains("Pares");
+    }
+
+    @Test
+    @DisplayName("Marcar-lo com a pagat a mà: no queda res, no es mou cap saldo ni es reserva cap quota, i es pot desfer")
+    void manualSettlement() {
+        Debt debt = createDebt(true);
+        recordMovement("Pagament de deutes", "EXPENSE", "100.00", LocalDate.of(2026, 10, 5), debt.getId());
+        BigDecimal balanceBefore = balance();
+
+        Debt settled = (Debt) debtController.settleManually(debt.getId(),
+                new DebtController.ManualSettlement(LocalDate.of(2026, 10, 20))).getBody();
+
+        assertThat(settled.getPending()).isEqualByComparingTo("0");
+        assertThat(settled.isSettled()).isTrue();
+        assertThat(settled.getManuallySettledOn()).isEqualTo(LocalDate.of(2026, 10, 20));
+        // El que han tornat els moviments segueix sent el que és; la resta, a mà.
+        assertThat(settled.getRepaid()).isEqualByComparingTo("100.00");
+        assertThat(settled.getManuallyPaid()).isEqualByComparingTo("900.00");
+        assertThat(balance()).isEqualByComparingTo(balanceBefore);
+        assertThat(transactionRepository.findAll()).hasSize(1);
+        // Ja no es reserva la quota del novembre.
+        assertThat((BigDecimal) repaymentLeaf(2026, 11).get("quotes_deutes")).isEqualByComparingTo("0");
+
+        assertThat(debtController.settleManually(debt.getId(), null).getStatusCode().value()).isEqualTo(400);
+
+        Debt undone = (Debt) debtController.undoManualSettlement(debt.getId()).getBody();
+        assertThat(undone.getPending()).isEqualByComparingTo("900.00");
+        assertThat(undone.getManuallyPaid()).isEqualByComparingTo("0");
+        assertThat((BigDecimal) repaymentLeaf(2026, 11).get("quotes_deutes")).isEqualByComparingTo("100.00");
+        assertThat(debtController.undoManualSettlement(debt.getId()).getStatusCode().value()).isEqualTo(400);
+    }
+
+    @Test
+    @DisplayName("Un deute ja saldat pels moviments no es pot marcar com a pagat a mà")
+    void settledDebtCannotBeMarked() {
+        Debt debt = createDebt(false);
+        recordMovement("EXPENSE", "1000.00", LocalDate.of(2026, 10, 5), debt.getId());
+
+        assertThat(debtController.settleManually(debt.getId(), null).getStatusCode().value()).isEqualTo(400);
     }
 }

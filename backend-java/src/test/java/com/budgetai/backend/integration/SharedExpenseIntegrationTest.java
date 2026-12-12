@@ -7,6 +7,7 @@ import com.budgetai.backend.controller.TransactionController;
 import com.budgetai.backend.model.Account;
 import com.budgetai.backend.model.Category;
 import com.budgetai.backend.model.Debt;
+import com.budgetai.backend.model.Person;
 import com.budgetai.backend.model.SharedExpense;
 import com.budgetai.backend.model.Transaction;
 import com.budgetai.backend.model.TransactionPart;
@@ -177,7 +178,7 @@ class SharedExpenseIntegrationTest extends AbstractIntegrationTest {
         BigDecimal balanceBefore = balance();
 
         Debt debt = sharedExpenseController.share(
-                new ShareRequest(payment, new BigDecimal("10.00"), "Sopar", List.of(marta, joan)));
+                new ShareRequest(payment, new BigDecimal("10.00"), "Sopar", List.of(marta, joan))).get(0);
 
         assertThat(spentIn("Bars i restaurants")).isEqualByComparingTo("10.00");
         assertThat(monthTotal("total_expense")).isEqualByComparingTo("10.00");
@@ -215,7 +216,7 @@ class SharedExpenseIntegrationTest extends AbstractIntegrationTest {
     void nameDefaultsToTheCompanyAndRepaymentsCanComeLater() {
         Long payment = dinner();
 
-        Debt debt = sharedExpenseController.share(new ShareRequest(payment, new BigDecimal("10.00"), " ", null));
+        Debt debt = sharedExpenseController.share(new ShareRequest(payment, new BigDecimal("10.00"), " ", null)).get(0);
 
         assertThat(debt.getName()).isEqualTo("Restaurant La Plaça");
         assertThat(debt.getPending()).isEqualByComparingTo("30.00");
@@ -237,7 +238,7 @@ class SharedExpenseIntegrationTest extends AbstractIntegrationTest {
     void zeroShareKeepsThePaymentWhole() {
         Long payment = dinner();
 
-        Debt debt = sharedExpenseController.share(new ShareRequest(payment, BigDecimal.ZERO, "Regal Anna", List.of()));
+        Debt debt = sharedExpenseController.share(new ShareRequest(payment, BigDecimal.ZERO, "Regal Anna", List.of())).get(0);
 
         assertThat(partsOf(payment)).isEmpty();
         Transaction saved = transactionRepository.findById(payment).orElseThrow();
@@ -399,7 +400,7 @@ class SharedExpenseIntegrationTest extends AbstractIntegrationTest {
     @DisplayName("En importar, el Bizum que arriba tard es vincula a la despesa compartida d'abans")
     void lateRepaymentWhileImporting() throws Exception {
         Long payment = dinner();
-        Debt debt = sharedExpenseController.share(new ShareRequest(payment, new BigDecimal("10.00"), "Sopar", List.of()));
+        Debt debt = sharedExpenseController.share(new ShareRequest(payment, new BigDecimal("10.00"), "Sopar", List.of())).get(0);
 
         Map<String, Object> late = row("INCOME", "10.00", DINNER.plusDays(9), "Bizum Pau", "Ingressos Altres");
         late.put("deute_id", debt.getId());
@@ -425,14 +426,161 @@ class SharedExpenseIntegrationTest extends AbstractIntegrationTest {
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "moviment_id", payment, "part_meva", 10, "nom", "Sopar", "cobraments", List.of(marta)))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.nom").value("Sopar"))
-                .andExpect(jsonPath("$.direccio").value("EM_DEUEN"))
-                .andExpect(jsonPath("$.pendent").value(20.0));
+                .andExpect(jsonPath("$[0].nom").value("Sopar"))
+                .andExpect(jsonPath("$[0].direccio").value("EM_DEUEN"))
+                .andExpect(jsonPath("$[0].pendent").value(20.0));
 
         mockMvc.perform(post("/despeses-compartides").cookie(login())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "moviment_id", 999999, "part_meva", 10, "nom", "Sopar"))))
                 .andExpect(status().isNotFound());
+    }
+
+    // ============ PER PERSONA ============
+
+    /** Una persona pel nom: si no hi és, es crea en compartir. */
+    private static Person named(String name) {
+        Person person = new Person();
+        person.setName(name);
+        return person;
+    }
+
+    private static SharedExpense.Debtor owes(String name, String amount, Long... repaymentIds) {
+        return new SharedExpense.Debtor(named(name), new BigDecimal(amount), List.of(repaymentIds));
+    }
+
+    private Debt debtOf(List<Debt> debts, String personName) {
+        return debts.stream().filter(debt -> debt.getPerson() != null && personName.equals(debt.getPerson().getName()))
+                .findFirst().orElseThrow();
+    }
+
+    @Test
+    @DisplayName("Repartit a mà per persona: un deute per a cadascú, el meu és el que queda i cada Bizum va a qui l'envia")
+    void splitByPerson() {
+        Long payment = dinner();
+        Long marta = bizum("Marta", 1);
+        BigDecimal balanceBefore = balance();
+
+        List<Debt> debts = sharedExpenseController.share(new ShareRequest(payment, null, "Sopar", null,
+                List.of(owes("Joan", "15.00"), owes("Marta", "10.00", marta))));
+
+        // 40 − 15 − 10: la meva part són 15 € i és l'única que compta.
+        assertThat(debts).hasSize(2);
+        assertThat(spentIn("Bars i restaurants")).isEqualByComparingTo("15.00");
+        assertThat(monthTotal("total_income")).isEqualByComparingTo("0");
+
+        Debt joan = debtOf(debts, "Joan");
+        Debt martaDebt = debtOf(debts, "Marta");
+        assertThat(joan.getName()).isEqualTo("Sopar");
+        assertThat(joan.getDirection()).isEqualTo(Debt.OWED_TO_ME);
+        assertThat(joan.getAmount()).isEqualByComparingTo("15.00");
+        assertThat(joan.getPending()).isEqualByComparingTo("15.00");
+        assertThat(martaDebt.getAmount()).isEqualByComparingTo("10.00");
+        assertThat(martaDebt.getPending()).isEqualByComparingTo("0");
+
+        List<TransactionPart> parts = partsOf(payment);
+        assertThat(parts).extracting(TransactionPart::getAmount).usingElementComparator(BigDecimal::compareTo)
+                .containsExactly(new BigDecimal("10.00"), new BigDecimal("15.00"), new BigDecimal("15.00"));
+        assertThat(parts).filteredOn(part -> !part.isExcludedFromBudget()).hasSize(1);
+        assertThat(parts).filteredOn(TransactionPart::isExcludedFromBudget)
+                .extracting(TransactionPart::getDebtId).containsExactlyInAnyOrder(joan.getId(), martaDebt.getId());
+        assertThat(transactionRepository.findById(marta).orElseThrow().getDebtId()).isEqualTo(martaDebt.getId());
+        assertThat(balance()).isEqualByComparingTo(balanceBefore);
+    }
+
+    @Test
+    @DisplayName("La mateixa persona, encara que s'escrigui diferent, és una de sola: els seus deutes van junts")
+    void samePersonAcrossExpenses() {
+        Long first = dinner();
+        Long second = save(movement("EXPENSE", "30.00", DINNER.plusDays(3), "Pica-pica", "Bars i restaurants"));
+
+        Debt dinnerDebt = sharedExpenseController.share(new ShareRequest(first, null, "Sopar", null,
+                List.of(owes("Joan", "20.00")))).get(0);
+        Debt snackDebt = sharedExpenseController.share(new ShareRequest(second, null, "Pica-pica", null,
+                List.of(owes("  joan ", "10.00")))).get(0);
+
+        assertThat(snackDebt.getPerson().getId()).isEqualTo(dinnerDebt.getPerson().getId());
+        assertThat(snackDebt.getPerson().getName()).isEqualTo("Joan");
+    }
+
+    @Test
+    @DisplayName("Tot per als altres i entre dues persones: el pagament es divideix només en les seves parts")
+    void allForOthers() {
+        Long payment = dinner();
+
+        List<Debt> debts = sharedExpenseController.share(new ShareRequest(payment, null, "Regal", null,
+                List.of(owes("Anna", "25.00"), owes("Pau", "15.00"))));
+
+        assertThat(debts).hasSize(2);
+        assertThat(spentIn("Bars i restaurants")).isEqualByComparingTo("0");
+        assertThat(partsOf(payment)).allSatisfy(part -> assertThat(part.isExcludedFromBudget()).isTrue());
+    }
+
+    @Test
+    @DisplayName("Repartiments que no quadren es rebutgen sense canviar res")
+    void invalidSplitsChangeNothing() {
+        Long payment = dinner();
+        Long bizum = bizum("Marta", 1);
+
+        assertThatThrownBy(() -> sharedExpenseController.share(new ShareRequest(payment, null, "Sopar", null,
+                List.of(owes("Joan", "30.00"), owes("Marta", "15.00")))))
+                .hasMessageContaining("et deuen 45,00 €");
+        assertThatThrownBy(() -> sharedExpenseController.share(new ShareRequest(payment, null, "Sopar", null,
+                List.of(owes("Joan", "10.00"), owes("joan", "5.00")))))
+                .hasMessageContaining("dues vegades");
+        assertThatThrownBy(() -> sharedExpenseController.share(new ShareRequest(payment, null, "Sopar", null,
+                List.of(owes("Joan", "0")))))
+                .hasMessageContaining("més que zero");
+        // El Bizum de 10 € no cap en una part de 5 €.
+        assertThatThrownBy(() -> sharedExpenseController.share(new ShareRequest(payment, null, "Sopar", null,
+                List.of(owes("Marta", "5.00", bizum)))))
+                .hasMessageContaining("només et deuen 5,00 €");
+
+        assertThat(debtRepository.findAll()).isEmpty();
+        assertThat(partsOf(payment)).isEmpty();
+        assertThat(spentIn("Bars i restaurants")).isEqualByComparingTo("40.00");
+    }
+
+    @Test
+    @DisplayName("En importar, cada Bizum va a la persona que diu cobrament_deutor")
+    void splitByPersonWhileImporting() throws Exception {
+        Map<String, Object> payment = row("EXPENSE", "40.00", DINNER, "Restaurant La Plaça", "Bars i restaurants");
+        payment.put("despesa_compartida", Map.of("clau", "fila-0", "nom", "Sopar", "deutors", List.of(
+                Map.of("persona", Map.of("nom", "Joan"), "import", 15),
+                Map.of("persona", Map.of("nom", "Marta"), "import", 10))));
+        Map<String, Object> marta = row("INCOME", "10.00", DINNER.plusDays(1), "Bizum Marta", "Ingressos Altres");
+        marta.put("cobrament_de", "fila-0");
+        marta.put("cobrament_deutor", 1);
+
+        mockMvc.perform(post("/confirm-upload").cookie(login())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(List.of(payment, marta))))
+                .andExpect(status().isOk());
+
+        List<Debt> debts = debtController.list();
+        assertThat(debtOf(debts, "Joan").getPending()).isEqualByComparingTo("15.00");
+        assertThat(debtOf(debts, "Marta").getPending()).isEqualByComparingTo("0");
+        assertThat(spentIn("Bars i restaurants")).isEqualByComparingTo("15.00");
+        assertThat(monthTotal("total_income")).isEqualByComparingTo("0");
+    }
+
+    @Test
+    @DisplayName("En importar, un Bizum d'una persona que no és a la despesa no deixa importar res")
+    void importRepaymentOfUnknownDebtor() throws Exception {
+        Map<String, Object> payment = row("EXPENSE", "40.00", DINNER, "Restaurant La Plaça", "Bars i restaurants");
+        payment.put("despesa_compartida", Map.of("clau", "fila-0", "nom", "Sopar", "deutors", List.of(
+                Map.of("persona", Map.of("nom", "Joan"), "import", 15))));
+        Map<String, Object> marta = row("INCOME", "10.00", DINNER.plusDays(1), "Bizum Marta", "Ingressos Altres");
+        marta.put("cobrament_de", "fila-0");
+        marta.put("cobrament_deutor", 3);
+
+        mockMvc.perform(post("/confirm-upload").cookie(login())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(List.of(payment, marta))))
+                .andExpect(status().isBadRequest());
+
+        assertThat(transactionRepository.findAll()).isEmpty();
+        assertThat(debtRepository.findAll()).isEmpty();
     }
 }

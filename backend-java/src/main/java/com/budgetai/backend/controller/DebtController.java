@@ -68,6 +68,24 @@ public class DebtController {
         return respond(() -> debtService.restoreReceipt(id, date));
     }
 
+    /**
+     * El marca com a pagat a mà, sense cap moviment: {"data": "2026-12-12"}, o
+     * sense cos per avui.
+     */
+    @PostMapping("/{id}/saldat-a-ma")
+    public ResponseEntity<?> settleManually(@PathVariable Long id, @RequestBody(required = false) ManualSettlement request) {
+        return respond(() -> debtService.settleManually(id, request != null ? request.date() : null));
+    }
+
+    /** Desfà la marca de pagat a mà. */
+    @DeleteMapping("/{id}/saldat-a-ma")
+    public ResponseEntity<?> undoManualSettlement(@PathVariable Long id) {
+        return respond(() -> debtService.undoManualSettlement(id));
+    }
+
+    public record ManualSettlement(@JsonProperty("data") @JsonFormat(pattern = "yyyy-MM-dd") LocalDate date) {
+    }
+
     public record ReceiptRemoval(
             @JsonProperty("data") @JsonFormat(pattern = "yyyy-MM-dd") LocalDate date,
             @JsonProperty("descomptar") Boolean discount) {

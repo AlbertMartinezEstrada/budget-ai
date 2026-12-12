@@ -29,5 +29,49 @@ export function debtOptionLabel(debt) {
     const key = debt.direccio === 'DEC'
         ? (debt.saldat ? 'transactions.debt-option-owe-settled' : 'transactions.debt-option-owe')
         : (debt.saldat ? 'transactions.debt-option-owed-settled' : 'transactions.debt-option-owed');
-    return t(key, { name: debt.nom });
+    return t(key, { name: debtDisplayName(debt) });
+}
+
+/** «Joan · Sopar»: el deute amb la persona davant, si en té. */
+export function debtDisplayName(debt) {
+    return debt?.persona?.nom ? `${debt.persona.nom} · ${debt.nom}` : (debt?.nom || '');
+}
+
+const pendingCents = (debt) => Math.round((Number.parseFloat(debt.pendent) || 0) * 100);
+
+/**
+ * Els deutes de cada persona junts, per a Deutes: un bloc per persona, per
+ * ordre alfabètic, amb el que em deu i el que li dec. Els que no tenen
+ * persona (la Steam Deck a terminis, les despeses compartides d'abans) van a
+ * part, com sempre.
+ *
+ * Dins de cada bloc, els oberts primer: els saldats ja no demanen res.
+ *
+ * @returns {{ people: Array<{ person, debts, owedToMe, iOwe }>, withoutPerson: Array }}
+ */
+export function groupByPerson(debts) {
+    const byPerson = new Map();
+    const withoutPerson = [];
+    for (const debt of debts || []) {
+        if (!debt.persona?.id) {
+            withoutPerson.push(debt);
+            continue;
+        }
+        if (!byPerson.has(debt.persona.id)) {
+            byPerson.set(debt.persona.id, { person: debt.persona, debts: [], owedCents: 0, oweCents: 0 });
+        }
+        const block = byPerson.get(debt.persona.id);
+        block.debts.push(debt);
+        if (debt.direccio === 'EM_DEUEN') block.owedCents += pendingCents(debt);
+        else block.oweCents += pendingCents(debt);
+    }
+    const people = [...byPerson.values()]
+        .map(({ person, debts: ofPerson, owedCents, oweCents }) => ({
+            person,
+            debts: [...ofPerson].sort((left, right) => Number(Boolean(left.saldat)) - Number(Boolean(right.saldat))),
+            owedToMe: owedCents / 100,
+            iOwe: oweCents / 100
+        }))
+        .sort((left, right) => left.person.nom.localeCompare(right.person.nom));
+    return { people, withoutPerson };
 }

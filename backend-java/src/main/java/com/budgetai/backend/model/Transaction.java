@@ -192,6 +192,17 @@ public class Transaction {
     @EqualsAndHashCode.Exclude
     private String repaysSharedExpense;
 
+    /**
+     * En importar: de quina persona de la despesa compartida és aquest Bizum,
+     * per la seva posició a "deutors". Sense, la primera (una despesa compartida
+     * sense persones només en té una). Com l'anterior, només a la petició.
+     */
+    @Transient
+    @JsonProperty(value = "cobrament_deutor", access = JsonProperty.Access.WRITE_ONLY)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private Integer repaysDebtorIndex;
+
     @Column(name = "compte_nom")
     private String accountName;
 

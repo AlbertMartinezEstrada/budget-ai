@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    equalShare, balanceOf, canShare, canRepay, repaymentCandidates, openSharedExpenseDebts
+    equalShare, canShare, canRepay, repaymentCandidates, openSharedExpenseDebts, splitBalance, likelyDebtor
 } from '../public/js/sharedExpense.js';
 
 test('a parts iguals, el cèntim que no es reparteix és meu', () => {
@@ -10,22 +10,6 @@ test('a parts iguals, el cèntim que no es reparteix és meu', () => {
     assert.deepEqual(equalShare('40.00', 3), { mine: 13.34, each: 13.33, owed: 26.66 });
     // Menys de dues persones no és compartir: es compta com a dues.
     assert.deepEqual(equalShare(40, 1), { mine: 20, each: 20, owed: 20 });
-});
-
-test('el que em deuen, el que m\'han tornat i el que falta, en cèntims exactes', () => {
-    assert.deepEqual(balanceOf(40, 10, [10, '10.00']),
-        { owed: 30, repaid: 20, pending: 10, validShare: true, tooMuch: false });
-    // 0,1 + 0,2 en coma flotant no fa 0,3; en cèntims sí.
-    assert.equal(balanceOf(0.3, 0, [0.1, 0.2]).pending, 0);
-    assert.equal(balanceOf(40, 10, [10, 10, 10, 10]).tooMuch, true);
-});
-
-test('la meva part ha de ser de 0 a menys del total', () => {
-    assert.equal(balanceOf(40, 0).validShare, true);
-    assert.equal(balanceOf(40, 39.99).validShare, true);
-    assert.equal(balanceOf(40, 40).validShare, false);
-    assert.equal(balanceOf(40, -1).validShare, false);
-    assert.equal(balanceOf(40, '').validShare, false);
 });
 
 test('només es comparteix una despesa lliure, i només la torna un ingrés lliure', () => {
@@ -81,4 +65,36 @@ test('el Bizum que arriba tard només va a un deute que em deuen, no saldat i on
         { id: 5, direccio: 'EM_DEUEN', pendent: 50 }
     ];
     assert.deepEqual(openSharedExpenseDebts(debts).map(debt => debt.id), [1, 5]);
+});
+
+test('repartit a mà: la meva part és el que queda i cada Bizum compta a la persona triada', () => {
+    const debtors = [{ nom: 'Joan', import: '15' }, { nom: 'Marta', import: 10 }];
+    const balance = splitBalance(50, debtors, [{ debtor: 1, cost: 10 }]);
+    assert.equal(balance.mine, 25);
+    assert.equal(balance.owed, 25);
+    assert.equal(balance.repaid, 10);
+    assert.deepEqual(balance.rows.map(row => row.pending), [15, 0]);
+    assert.equal(balance.problem, null);
+    // Tot per als altres també val: la meva part és zero.
+    assert.equal(splitBalance(25, debtors).problem, null);
+});
+
+test('repartit a mà: el que no quadra es diu abans de desar, com ho diria el backend', () => {
+    assert.equal(splitBalance(50, []).problem, 'no-debtors');
+    assert.equal(splitBalance(50, [{ nom: ' ', import: 10 }]).problem, 'name-missing');
+    // «joan» i «Joan» són la mateixa persona.
+    assert.equal(splitBalance(50, [{ nom: 'Joan', import: 10 }, { nom: ' joan', import: 5 }]).problem, 'name-twice');
+    assert.equal(splitBalance(50, [{ nom: 'Joan', import: 0 }]).problem, 'amount-invalid');
+    assert.equal(splitBalance(50, [{ nom: 'Joan', import: '12.345' }]).problem, 'amount-invalid');
+    assert.equal(splitBalance(20, [{ nom: 'Joan', import: 15 }, { nom: 'Marta', import: 10 }]).problem, 'over-total');
+    const tooMuch = splitBalance(50, [{ nom: 'Joan', import: 5 }], [{ debtor: 0, cost: 10 }]);
+    assert.equal(tooMuch.problem, 'repaid-too-much');
+    assert.equal(tooMuch.rows[0].tooMuch, true);
+});
+
+test('un Bizum marcat va a qui li toca aquest import i encara no en té cap', () => {
+    const debtors = [{ nom: 'Joan', import: 15 }, { nom: 'Marta', import: 10 }, { nom: 'Pau', import: 10 }];
+    assert.equal(likelyDebtor(10, debtors), 1);
+    assert.equal(likelyDebtor('10.00', debtors, new Set([1])), 2);
+    assert.equal(likelyDebtor(7, debtors), 0);
 });

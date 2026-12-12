@@ -407,8 +407,14 @@ llegado no ensancha el bote.
 pago yo y los Bizums que me devuelven la parte. No cuenta ni lo que adelanto ni
 lo que me devuelven: el pago se divide en mi parte (cuenta) y la que me deben
 (excluida, vinculada a una deuda «me deben»), y los Bizums van excluidos y
-vinculados a la misma deuda. Lo hace `SharedExpenseService`, desde Transacciones
-o en la revisión de un extracto; no lo montes a mano con otro criterio.
+vinculados a la misma deuda. El reparto es por persona: una deuda por cada una,
+con su importe, y cada Bizum a la deuda de quien lo envía. Lo hace
+`SharedExpenseService`, desde Transacciones o en la revisión de un extracto; no
+lo montes a mano con otro criterio.
+
+Marcar una deuda como pagada a mano (`saldat_a_ma`) no crea ningún movimiento:
+deja el pendiente a 0 y deja de reservar la cuota. No lo «arregles» inventando
+un ingreso o un pago para que cuadre.
 
 ### 12. De un movimiento dividido mandan las partes: suma líneas, no movimientos
 

@@ -363,7 +363,10 @@ Vincular un moviment a un deute, el mateix a l'edició i a la revisió d'un
 extracte: que la categoria proposada depengui del sentit del deute i del
 moviment (la quota de la Steam Deck a «Pagament de deutes», l'entrada del
 préstec a «Préstecs rebuts»), i que el nom de cada deute digui en quin sentit va
-i si ja està saldat.
+i si ja està saldat. També els blocs per persona de Deutes (`groupByPerson`):
+ordenats pel nom, amb el que em deu i el que li dec en cèntims, els oberts
+primer, i els deutes sense persona a part; i que el nom d'un deute porti la
+persona davant («Joan · Sopar»).
 
 ### `frontend/test/debtReceipts.test.js`
 
@@ -426,9 +429,11 @@ de les tendències.
 
 Els càlculs del formulari de despesa compartida. Que a parts iguals el cèntim
 que no es reparteix sigui meu (40 € entre tres: em deuen 13,33 cadascú), que el
-que em deuen, el que m'han tornat i el que falta es comptin en cèntims (0,1 +
-0,2 no fa 0,3 en coma flotant), que la meva part hagi de ser de zero a menys del
-total, que només es comparteixi una despesa lliure (sense dividir, sense deute,
+repartiment a mà (`splitBalance`) compti en cèntims la meva part (el que queda),
+el que em deu i m'ha tornat cada persona, i rebutgi una persona sense nom o
+repetida, un import a zero, passar-se del total o uns Bizums que tornen més del
+que deu algú; que cada Bizum es proposi a la persona que deu el seu import
+(`likelyDebtor`), que només es comparteixi una despesa lliure (sense dividir, sense deute,
 que no sigui un traspàs) i només la torni un ingrés lliure, que els Bizums de
 l'import de cadascú surtin primer i un d'un any després no, i que el Bizum que
 arriba tard només pugui anar a un deute que em deuen, no saldat i on el que vaig
@@ -557,7 +562,11 @@ nova.
   que una fila de l'extracte vinculada a la revisió pagui el deute i el rebut
   triat (o, sense, el que toca);
   que desvincular el deute buidi el rebut; i que saltar, descomptar i desfer un
-  rebut passin per HTTP, amb un 400 si un pagament l'havia triat.
+  rebut passin per HTTP, amb un 400 si un pagament l'havia triat. Les persones:
+  que un deute es creï amb una persona nova o existent pel nom (sense
+  distingir majúscules), que editant-lo es canviï o es tregui; i marcar-lo
+  com a pagat a mà: pendent a 0 sense cap moviment, sense reservar la quota
+  del mes, que es pugui desfer, i que un deute ja saldat no es pugui marcar.
 - `ApiErrorsIntegrationTest`: els errors per HTTP, amb la sessió de debò. Que
   una ruta desconeguda digui que cal reconstruir el backend, que un moviment o
   un compte que no existeixen diguin quin, que un JSON mal escrit o un
@@ -590,7 +599,11 @@ nova.
   sense canviar res. I en importar: que el sopar i els Bizums agrupats a la
   revisió entrin agrupats, que un Bizum sense el seu pagament o uns que tornen
   massa no deixin importar res, i que un Bizum de l'extracte es pugui vincular a
-  un deute que ja hi era.
+  un deute que ja hi era. El repartiment per persona: un deute per persona amb
+  el seu import i els seus Bizums, la mateixa persona reconeguda en dues
+  despeses, tot per als altres (la meva part a zero), que una persona
+  repetida, un import a zero o passar-se del total no canviïn res, i el mateix
+  en importar, amb un Bizum d'una persona que no hi és rebutjat.
 - `RecurringBudgetIntegrationTest`: que el que es posa a Recurrents surti al
   pressupost. Que un recurrent a la llum (una fulla variable) en sigui el pla i
   es compari amb el que s'hi gasta; que un import del mes continuï manant
@@ -649,8 +662,11 @@ nova.
 Entra, importa l'extracte d'exemple per la pantalla fins a desar-lo i el torna
 a pujar (ha de dir que ja hi és, no donar error), i recorre les 14 vistes i els
 seus formularis en clar i en fosc. A la revisió, abans de desar, comparteix el
-sopar de l'extracte (32 € entre quatre) amb els seus dos Bizums de 8 €, i un cop
-importat comprova que surt dividit i que el deute és de 24 € amb 8 € pendents.
+sopar de l'extracte (32 €): em deuen 8 € la Marta, el Joan i el Pau, i els dos
+Bizums de 8 € són de la Marta i del Joan. Un cop importat comprova que surt
+dividit i que hi ha tres deutes de 8 €, un per persona, i només el del Pau
+pendent. A Deutes, cada persona ha de tenir el seu bloc; el del Pau es marca a
+mà com a pagat i ha de quedar a 0 sense cap moviment.
 Abans de pujar-lo crea un deute a quotes, i a la revisió hi vincula la compra
 de 120,50 € amb el selector de deute (mirant-ne el contrast); importat, el
 primer rebut ha de sortir pagat.

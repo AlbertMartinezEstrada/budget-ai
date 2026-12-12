@@ -59,6 +59,7 @@ public class DebtService {
     private final CategoryRepository categoryRepository;
     private final CategoryHierarchyService hierarchyService;
     private final DebtRemovedReceiptRepository removedReceiptRepository;
+    private final PersonService personService;
 
     public DebtService(DebtRepository debtRepository,
                        TransactionRepository transactionRepository,
@@ -66,7 +67,8 @@ public class DebtService {
                        TransactionLines transactionLines,
                        CategoryRepository categoryRepository,
                        CategoryHierarchyService hierarchyService,
-                       DebtRemovedReceiptRepository removedReceiptRepository) {
+                       DebtRemovedReceiptRepository removedReceiptRepository,
+                       PersonService personService) {
         this.debtRepository = debtRepository;
         this.transactionRepository = transactionRepository;
         this.partRepository = partRepository;
@@ -74,6 +76,7 @@ public class DebtService {
         this.categoryRepository = categoryRepository;
         this.hierarchyService = hierarchyService;
         this.removedReceiptRepository = removedReceiptRepository;
+        this.personService = personService;
     }
 
     /** Tots, amb els oberts primer: els saldats ja no demanen res. */
@@ -106,6 +109,7 @@ public class DebtService {
         debt.setFirstPaymentDate(request.getFirstPaymentDate());
         debt.setNotes(request.getNotes());
         debt.setCategory(resolveCategory(request.getCategory()));
+        debt.setPerson(personService.resolve(request.getPerson()));
 
         validateAndNormalize(debt);
         return describe(debtRepository.save(debt), LocalDate.now(), transactionLines.all());
@@ -131,6 +135,11 @@ public class DebtService {
         if (changes.getFirstPaymentDate() != null) debt.setFirstPaymentDate(changes.getFirstPaymentDate());
         if (changes.getNotes() != null) debt.setNotes(changes.getNotes());
         if (changes.getCategory() != null) debt.setCategory(resolveCategory(changes.getCategory()));
+        if (changes.getPerson() != null) {
+            // Com el deute_id d'un moviment: un identificador negatiu el treu.
+            Long personId = changes.getPerson().getId();
+            debt.setPerson(personId != null && personId < 0 ? null : personService.resolve(changes.getPerson()));
+        }
 
         validateAndNormalize(debt);
         return describe(debtRepository.save(debt), LocalDate.now(), transactionLines.all());
@@ -207,6 +216,32 @@ public class DebtService {
         return describe(debt, LocalDate.now(), transactionLines.all());
     }
 
+    /**
+     * El marca com a pagat a mà, sense cap moviment: uns diners en efectiu, o
+     * un deute que es dona per tancat. No queda res pendent i les quotes que
+     * quedaven deixen de reservar-se, però no es mou cap saldo ni es crea cap
+     * moviment: el que han retornat els moviments segueix sent el que és.
+     *
+     * @param date el dia; sense, avui
+     */
+    @Transactional
+    public Debt settleManually(Long id, LocalDate date) {
+        Debt debt = describe(find(id), LocalDate.now(), transactionLines.all());
+        if (debt.getManuallySettledOn() != null) throw new InvalidInputException("debts.already-settled-manually");
+        if (debt.isSettled()) throw new InvalidInputException("debts.already-settled");
+        debt.setManuallySettledOn(date != null ? date : LocalDate.now());
+        return describe(debtRepository.save(debt), LocalDate.now(), transactionLines.all());
+    }
+
+    /** Desfà la marca: torna a faltar el que faltava segons els moviments. */
+    @Transactional
+    public Debt undoManualSettlement(Long id) {
+        Debt debt = find(id);
+        if (debt.getManuallySettledOn() == null) throw new InvalidInputException("debts.not-settled-manually");
+        debt.setManuallySettledOn(null);
+        return describe(debtRepository.save(debt), LocalDate.now(), transactionLines.all());
+    }
+
     /** Torna al calendari un rebut tret, saltat o descomptat. */
     @Transactional
     public Debt restoreReceipt(Long id, LocalDate date) {
@@ -244,6 +279,8 @@ public class DebtService {
         Map<Long, BigDecimal> reserved = new HashMap<>();
         for (Debt debt : debtRepository.findAll()) {
             if (!debt.isOwedByMe() || debt.getCategory() == null) continue;
+            // Marcat com a pagat a mà: ja no queda res per reservar.
+            if (debt.getManuallySettledOn() != null) continue;
 
             List<Line> lines = linesByDebt.getOrDefault(debt.getId(), List.of());
             Plan plan = RepaymentSchedule.plan(debt, removals.getOrDefault(debt.getId(), List.of()),

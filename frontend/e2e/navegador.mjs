@@ -29,6 +29,8 @@ const SAMPLE_STATEMENT = path.join(HERE, '..', '..', 'test_bank_statement.csv');
 // El sopar de l'extracte (REST. EL TRULL, 32 €), que es comparteix amb els seus dos Bizums.
 const DINNER_AMOUNT = /\b32[,.]00\b/;
 const DINNER_DEBT = 'Sopar a Girona';
+/** Els tres que em deuen el sopar, 8 € cadascú; noms inventats. */
+const DINNER_DEBTORS = ['Marta', 'Joan', 'Pau'];
 // Un deute a quotes inventat, i la compra de l'extracte (AMAZON, 120,50 €) que en paga la primera.
 const INSTALMENT_DEBT = 'Consola a terminis';
 const INSTALMENT_AMOUNT = /\b120[,.]50\b/;
@@ -332,9 +334,10 @@ async function reviewRowOf(amount) {
 }
 
 /**
- * El sopar de l'extracte, 32 € entre quatre, i els dos Bizums de 8 € que ja
- * han arribat: s'agrupen a la revisió, abans d'importar. El formulari es mira
- * en clar i en fosc.
+ * El sopar de l'extracte, 32 € entre quatre: em deuen 8 € la Marta, el Joan i
+ * el Pau, i els dos Bizums de 8 € que ja han arribat són de la Marta i del
+ * Joan. S'agrupa a la revisió, abans d'importar. El formulari es mira en clar
+ * i en fosc.
  */
 async function shareDinnerWhileReviewing() {
     const dinner = await reviewRowOf(DINNER_AMOUNT);
@@ -352,12 +355,24 @@ async function shareDinnerWhileReviewing() {
     await setTheme('light');
 
     await page.fill('#shared-name', DINNER_DEBT);
-    await page.fill('#shared-people', '4');
-    const mine = await page.inputValue('#shared-mine');
-    if (mine !== '8.00') fail(`32 € entre quatre: la meva part surt de ${mine}`);
+    for (const [index, name] of DINNER_DEBTORS.entries()) {
+        if (index > 0) await page.click('#shared-add-person');
+        await page.fill(`#shared-debtors [data-debtor="${index}"] input[data-field="nom"]`, name);
+        await page.fill(`#shared-debtors [data-debtor="${index}"] input[data-field="import"]`, '8');
+    }
+    const mineText = await page.textContent('#shared-mine');
+    if (mineText.replace(/\D/g, '') !== '800') fail(`32 € i em deuen 24 €: la meva part surt «${mineText}»`);
     const candidates = await page.$$('#shared-candidates input[data-candidate]');
     if (candidates.length !== 2) fail(`el sopar té ${candidates.length} Bizums per triar i a l'extracte n'hi ha 2`);
-    for (const candidate of candidates) await candidate.check();
+    // Triar-ne un torna a pintar la llista: es busquen cada vegada.
+    for (const index of candidates.keys()) {
+        await page.locator('#shared-candidates input[data-candidate]').nth(index).check();
+    }
+    // Un Bizum de la Marta i l'altre del Joan.
+    const selects = page.locator('#shared-candidates select[data-candidate-debtor]');
+    if (await selects.count() !== 2) fail(`els Bizums triats tenen ${await selects.count()} desplegables de persona en lloc de 2`);
+    for (const index of [0, 1]) await selects.nth(index).selectOption(String(index));
+    if (await page.isDisabled('#shared-save')) fail(`el repartiment no es pot desar: «${await page.textContent('#shared-error')}»`);
     await page.click('#shared-save');
     await page.waitForSelector('#shared-modal.hidden', { state: 'attached' });
 
@@ -438,18 +453,55 @@ async function checkInstalmentPaid() {
     }
 }
 
-/** Importat, el sopar surt dividit i el deute diu que en falta una part. */
+/**
+ * Importat, el sopar surt dividit i hi ha un deute de 8 € per persona: la
+ * Marta i el Joan ja l'han tornat i el Pau no.
+ */
 async function checkSharedDinner() {
     const parts = await page.$$eval('#transactions-body tr', (rows, pattern) => rows
         .find(row => new RegExp(pattern).test(row.textContent))?.querySelector('.parts-toggle')?.textContent.trim(),
         DINNER_AMOUNT.source);
     if (!parts) fail('a Transaccions, el sopar compartit no surt dividit');
-    const debts = await currentDebts();
-    const dinnerDebt = debts.find(debt => debt.nom === DINNER_DEBT);
-    if (!dinnerDebt) fail('no hi ha el deute del sopar compartit');
-    else if (Number(dinnerDebt.import) !== 24 || Number(dinnerDebt.pendent) !== 8) {
-        fail(`el deute del sopar és de ${dinnerDebt.import} i en falten ${dinnerDebt.pendent}; havia de ser de 24 i en faltaven 8`);
+    const debts = (await currentDebts()).filter(debt => debt.nom === DINNER_DEBT);
+    const expected = { Marta: 0, Joan: 0, Pau: 8 };
+    if (debts.length !== 3) fail(`del sopar compartit hi ha ${debts.length} deutes i n'havien de ser 3, un per persona`);
+    for (const [name, pending] of Object.entries(expected)) {
+        const debt = debts.find(candidate => candidate.persona?.nom === name);
+        if (!debt) fail(`no hi ha el deute del sopar de ${name}`);
+        else if (Number(debt.import) !== 8 || Number(debt.pendent) !== pending) {
+            fail(`el deute del sopar de ${name} és de ${debt.import} i en falten ${debt.pendent}; havia de ser de 8 i en faltaven ${pending}`);
+        }
     }
+}
+
+/**
+ * A Deutes, cada persona té el seu bloc. El Pau m'ho torna en efectiu: es
+ * marca a mà com a pagat, sense cap moviment, i ja no en falta res.
+ */
+async function settleDinnerByHand() {
+    await openView('debts', 'light');
+    const blocks = await page.$$eval('#debts-list [data-person-name]', found => found.map(title => title.textContent.trim()));
+    for (const name of DINNER_DEBTORS) {
+        if (!blocks.includes(name)) fail(`a Deutes no hi ha el bloc de ${name}: ${blocks.join(', ')}`);
+    }
+    const pau = (await currentDebts()).find(debt => debt.nom === DINNER_DEBT && debt.persona?.nom === 'Pau');
+    if (!pau) return;
+    // La confirmació l'accepta el page.on('dialog') de dalt.
+    await Promise.all([
+        page.waitForResponse(response => response.url().includes(`/debts/${pau.id}/saldat-a-ma`)),
+        page.click(`#debts-list button[data-action="settle"][data-id="${pau.id}"]`)
+    ]);
+    await page.waitForSelector(`#debts-list button[data-action="undo-settle"][data-id="${pau.id}"]`);
+    const settled = (await currentDebts()).find(debt => debt.id === pau.id);
+    if (Number(settled.pendent) !== 0 || !settled.saldat_a_ma || Number(settled.pagat_a_ma) !== 8) {
+        fail(`marcat a mà, el deute del Pau té ${settled.pendent} pendent i ${settled.pagat_a_ma} pagat a mà; havia de ser 0 i 8`);
+    }
+    for (const theme of ['light', 'dark']) {
+        await setTheme(theme);
+        for (const problem of await page.evaluate(lowContrastTexts)) fail(`poc contrast (${theme}): ${problem}`);
+        await page.screenshot({ path: path.join(RESULTS_DIR, `debts-${theme}-persones.png`), fullPage: true });
+    }
+    await setTheme('light');
 }
 
 /**
@@ -503,6 +555,8 @@ if (!(savedCount >= 7)) fail(`a Transaccions n'hi ha ${savedCount}; n'haurien de
 if (firstImport) {
     await checkSharedDinner();
     await checkInstalmentPaid();
+    currentStep = 'deutes · per persona';
+    await settleDinnerByHand();
     currentStep = 'pressupost · resum del mes';
     await checkMonthTotals();
 }

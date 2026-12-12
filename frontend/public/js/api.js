@@ -803,6 +803,28 @@ export async function restoreDebtReceipt(id, date) {
     return handleResponse(response);
 }
 
+/** El marca com a pagat a mà, sense cap moviment: uns diners en efectiu, o es dona per tancat. */
+export async function settleDebtManually(id) {
+    const response = await apiFetch(`/debts/${id}/saldat-a-ma`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({})
+    });
+    return handleResponse(response);
+}
+
+/** Desfà la marca de pagat a mà: torna a faltar el que faltava. */
+export async function undoDebtManualSettlement(id) {
+    const response = await apiFetch(`/debts/${id}/saldat-a-ma`, { method: 'DELETE' });
+    return handleResponse(response);
+}
+
+/** Les persones dels deutes, per ordre alfabètic. Les noves es creen soles en desar un deute. */
+export async function getPeople() {
+    const response = await apiFetch('/persones');
+    return handleResponse(response);
+}
+
 // ============ ANALYTICS ============
 /**
  * El resum de tot, sense dates, per al tauler: ingressos, despeses, estalvi,
