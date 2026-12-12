@@ -829,6 +829,22 @@ movimiento del otro sentido es el préstamo en sí y no descuenta nada. Una tabl
 de pagos aparte duplicaría cada línea del extracto y las dos copias acabarían
 diciendo cosas distintas.
 
+### Personas y «pagada a mano»
+
+Una deuda puede llevar una persona (`debts.persona_id` → `people`). Las personas
+se crean solas al escribir un nombre nuevo: `PersonService.resolve` busca por
+id o por nombre (sin distinguir mayúsculas ni espacios de más) y, si no está, la
+crea. Así «joan » y «Joan» son la misma. Borrar una persona no borra sus deudas
+(`ON DELETE SET NULL`). En Deudas, las que tienen persona van en un bloque por
+persona («te debe» / «le debes»); las que no, por sentido, como siempre.
+
+La única excepción a «lo devuelto sale de los movimientos» es **marcar una deuda
+como pagada a mano** (`saldat_a_ma`): Joan me devuelve la cena en efectivo y no
+hay movimiento que vincular. No se inventa ninguno: la fecha se guarda en la
+deuda, `pendent` pasa a 0 y `pagat_a_ma` dice cuánto faltaba según los
+movimientos. Una deuda a cuotas marcada así deja de reservar su cuota en el
+presupuesto. Se puede deshacer, y no se puede marcar una que ya está saldada.
+
 El vínculo es **independiente de la categoría**. Si un amigo me paga la cena y
 se la devuelvo por Bizum, ese Bizum es un gasto de «Bars i restaurants» y a la
 vez salda la deuda: el vínculo dice cuánto falta, la categoría cómo cuenta. En
@@ -991,9 +1007,16 @@ de que **no cuente ni lo que adelanto ni lo que me devuelven**.
 
 | Movimiento | Queda | Cuenta |
 |---|---|---|
-| La cena, 40 € | dividida: 10 € mi parte y 30 € lo que me deben, en la misma categoría | solo los 10 € |
-| Los Bizums | excluidos y vinculados a la deuda | no |
-| — | una deuda «me deben» de 30 €, plan libre, con fecha la del pago | — |
+| La cena, 40 € | dividida: 10 € mi parte y una parte excluida por persona, en la misma categoría | solo los 10 € |
+| Los Bizums | excluidos y vinculados a la deuda de quien lo envía | no |
+| — | una deuda «me deben» por persona (10 € cada una), plan libre, con fecha la del pago | — |
+
+El reparto es a mano: cada persona puede deber una cantidad distinta y mi parte
+es lo que queda (total − lo que me deben). Cada persona se elige de las que ya
+hay o se escribe una nueva. La misma persona dos veces, un importe a cero, lo
+que me deben por encima del total o los Bizums de alguien por encima de lo que
+debe se rechazan sin cambiar nada. Las peticiones de antes, con `part_meva` y
+sin personas, siguen creando una sola deuda sin persona.
 
 Lo devuelto sale de los Bizums vinculados, como en cualquier deuda: la deuda
 dice cuánto me deben todavía. **No se mueve ningún saldo**: el pago y los Bizums
@@ -1009,8 +1032,9 @@ adelantado no cuenta (`exclos_pressupost` en sus `moviments`): en un préstamo
 que sí cuenta, la devolución también tiene que contar, y se vincula desde la
 edición del movimiento. En
 la **revisión de un extracto**, antes de importar: el pago lleva
-`despesa_compartida` (`clau`, `nom`, `part_meva`) y cada Bizum `cobrament_de`
-con la misma clave, y `confirm-upload` crea las deudas dentro de la misma
+`despesa_compartida` (`clau`, `nom`, `deutors`) y cada Bizum `cobrament_de`
+con la misma clave y `cobrament_deutor` con la posición de quien lo envía en
+`deutors`, y `confirm-upload` crea las deudas dentro de la misma
 transacción que la importación. Un Bizum cuyo pago no se importa, o unos Bizums
 que devuelven más de lo que me deben, hacen que no se importe nada.
 

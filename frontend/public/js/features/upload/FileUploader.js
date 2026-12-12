@@ -1,5 +1,5 @@
 import {
-    uploadCsv, confirmTransactions, getCategories, getAccounts, getDebts,
+    uploadCsv, confirmTransactions, getCategories, getAccounts, getDebts, getPeople,
     getImportRules, createImportRule, deleteImportRule, formatCurrency, escapeHtml
 } from '../../api.js';
 import { categoryOptions, leafCategories } from '../../categoryOptions.js';
@@ -8,9 +8,9 @@ import { setUpSplitEditor } from '../transactions/SplitEditor.js';
 import { setUpSharedExpenseEditor, setUpRepaymentPicker } from '../transactions/SharedExpenseEditor.js';
 import { canShare, repaymentCandidates, openSharedExpenseDebts } from '../../sharedExpense.js';
 import { setUpDebtLinkPicker } from './DebtLinkPicker.js';
-import { suggestedDebtCategory } from '../../debtLinks.js';
+import { debtDisplayName, suggestedDebtCategory } from '../../debtLinks.js';
 import { receiptLabel } from '../../debtReceipts.js';
-import { t, formatDate } from '../../i18n.js';
+import { t, formatDate, formatList } from '../../i18n.js';
 
 /**
  * Ingrés o despesa.
@@ -143,6 +143,16 @@ export async function initUpload(container) {
         console.error('Error loading debts:', error);
     }
     const debtsById = new Map(debts.map(debt => [debt.id, debt]));
+    // Per triar-les en compartir un pagament; les noves les crea el backend en importar.
+    let people = [];
+    async function reloadPeople() {
+        try {
+            people = await getPeople();
+        } catch (error) {
+            console.error('Error loading people:', error);
+        }
+    }
+    await reloadPeople();
     // Després d'importar, els deutes nous (les despeses compartides que s'hi
     // han agrupat) han de poder rebre els Bizums del pròxim extracte.
     async function reloadDebts() {
@@ -153,6 +163,7 @@ export async function initUpload(container) {
         } catch (error) {
             console.error('Error loading debts:', error);
         }
+        await reloadPeople();
     }
     const leaves = leafCategories(categoriesList);
     const leafNameById = new Map(leaves.map(category => [category.id, category.nom]));
@@ -199,6 +210,7 @@ export async function initUpload(container) {
     /** Treu el Bizum de la despesa compartida o del deute que tornava: torna a comptar. */
     function unlinkRepayment(row) {
         delete row.cobrament_de;
+        delete row.cobrament_deutor;
         delete row.torna_compartida;
         delete row.deute_id;
         delete row.deute_rebut;
@@ -213,16 +225,24 @@ export async function initUpload(container) {
     }
 
     const openSharer = setUpSharedExpenseEditor(container, {
-        save: async (payment, { nom, part_meva, cobraments }) => {
+        save: async (payment, { nom, deutors }) => {
             const key = payment.despesa_compartida?.clau || `fila-${currentReviewData.indexOf(payment)}`;
             currentReviewData.filter(row => row.cobrament_de === key).forEach(unlinkRepayment);
-            payment.despesa_compartida = { clau: key, nom, part_meva };
+            // Cada persona pel nom: en importar, el backend la busca o la crea.
+            payment.despesa_compartida = {
+                clau: key,
+                nom,
+                deutors: deutors.map(debtor => ({ persona: { nom: debtor.nom }, import: debtor.import }))
+            };
             payment.inclos = true;
-            // Els Bizums triats s'importen, vinculats i sense comptar.
-            cobraments.map(index => currentReviewData[Number.parseInt(index, 10)]).filter(Boolean).forEach(row => {
-                row.cobrament_de = key;
-                row.exclos_pressupost = true;
-                row.inclos = true;
+            // Els Bizums triats s'importen, vinculats a la persona que els envia i sense comptar.
+            deutors.forEach((debtor, debtorIndex) => {
+                debtor.cobraments.map(index => currentReviewData[Number.parseInt(index, 10)]).filter(Boolean).forEach(row => {
+                    row.cobrament_de = key;
+                    row.cobrament_deutor = debtorIndex;
+                    row.exclos_pressupost = true;
+                    row.inclos = true;
+                });
             });
             renderReviewTable();
         },
@@ -248,21 +268,26 @@ export async function initUpload(container) {
         const current = payment.despesa_compartida
             ? {
                 nom: payment.despesa_compartida.nom,
-                part_meva: payment.despesa_compartida.part_meva,
-                cobraments: currentReviewData
-                    .map((row, rowIndex) => (row.cobrament_de === key ? rowIndex : null))
-                    .filter(rowIndex => rowIndex !== null)
+                deutors: payment.despesa_compartida.deutors.map((debtor, debtorIndex) => ({
+                    nom: debtor.persona.nom,
+                    import: debtor.import,
+                    cobraments: currentReviewData
+                        .map((row, rowIndex) => (row.cobrament_de === key && (row.cobrament_deutor ?? 0) === debtorIndex
+                            ? rowIndex : null))
+                        .filter(rowIndex => rowIndex !== null)
+                }))
             }
             : null;
-        openSharer(payment, { candidates, current });
+        openSharer(payment, { candidates, people, current });
     }
 
     const openRepaymentPicker = setUpRepaymentPicker(container, {
         save: async (income, choice) => {
             unlinkRepayment(income);
-            const [kind, value] = String(choice).split(':');
+            const [kind, value, debtorIndex] = String(choice).split(':');
             if (kind === 'grup') {
                 income.cobrament_de = value;
+                income.cobrament_deutor = Number.parseInt(debtorIndex, 10) || 0;
             } else {
                 income.deute_id = Number.parseInt(value, 10);
                 income.torna_compartida = true;
@@ -280,43 +305,53 @@ export async function initUpload(container) {
     /** On pot anar un Bizum: les despeses compartides d'aquest extracte i els deutes oberts d'abans. */
     function repaymentChoices() {
         return [
-            ...currentReviewData.filter(isShared).map(payment => ({
-                value: `grup:${payment.despesa_compartida.clau}`,
+            // Una opció per persona de cada despesa compartida de l'extracte.
+            ...currentReviewData.filter(isShared).flatMap(payment => payment.despesa_compartida.deutors.map((debtor, index) => ({
+                value: `grup:${payment.despesa_compartida.clau}:${index}`,
                 label: t('shared.repay-option-new', {
-                    name: payment.despesa_compartida.nom || payment.empresa || t('common.unknown'),
+                    name: debtorShareName(payment, index),
                     date: formatDate(payment.data)
                 })
-            })),
+            }))),
             ...sharedExpenseDebts().map(debt => ({
                 value: `deute:${debt.id}`,
-                label: t('shared.repay-option-debt', { name: debt.nom, pending: formatCurrency(debt.pendent) })
+                label: t('shared.repay-option-debt', { name: debtDisplayName(debt), pending: formatCurrency(debt.pendent) })
             }))
         ];
     }
 
     function openRepayment(index) {
         const income = currentReviewData[index];
-        const current = income.cobrament_de ? `grup:${income.cobrament_de}`
+        const current = income.cobrament_de ? `grup:${income.cobrament_de}:${income.cobrament_deutor ?? 0}`
             : income.torna_compartida ? `deute:${income.deute_id}` : null;
         openRepaymentPicker(income, { choices: repaymentChoices(), current });
+    }
+
+    /** «Joan · Sopar»: la part d'una persona d'una despesa compartida de l'extracte. */
+    function debtorShareName(payment, index) {
+        const shared = payment.despesa_compartida;
+        const expense = shared.nom || payment.empresa || t('common.unknown');
+        const person = shared.deutors?.[index]?.persona?.nom;
+        return person ? `${person} · ${expense}` : expense;
     }
 
     /** Sota l'empresa: què és de la despesa compartida aquesta fila. */
     function sharedLine(transaction) {
         if (isShared(transaction)) {
             const shared = transaction.despesa_compartida;
-            const owed = (Number.parseFloat(transaction.cost) || 0) - (Number(shared.part_meva) || 0);
+            const owed = shared.deutors.reduce((sum, debtor) => sum + Math.round(Number(debtor.import) * 100), 0) / 100;
             return `<div class="text-sm text-muted mt-1">
                         ${escapeHtml(t('shared.review-payment', {
                             name: shared.nom || transaction.empresa || t('common.unknown'),
-                            mine: formatCurrency(shared.part_meva),
-                            owed: formatCurrency(owed)
+                            mine: formatCurrency((Number.parseFloat(transaction.cost) || 0) - owed),
+                            people: formatList(shared.deutors.map(debtor => `${debtor.persona.nom} ${formatCurrency(debtor.import)}`))
                         }))}
                     </div>`;
         }
-        const repaid = transaction.cobrament_de
-            ? (sharedPayment(transaction.cobrament_de)?.despesa_compartida.nom || sharedPayment(transaction.cobrament_de)?.empresa)
-            : transaction.torna_compartida ? debtsById.get(transaction.deute_id)?.nom : null;
+        const payment = transaction.cobrament_de ? sharedPayment(transaction.cobrament_de) : null;
+        const repaid = payment
+            ? debtorShareName(payment, transaction.cobrament_deutor ?? 0)
+            : transaction.torna_compartida ? debtDisplayName(debtsById.get(transaction.deute_id)) : null;
         return repaid
             ? `<div class="text-sm text-muted mt-1">${escapeHtml(t('shared.review-repays', { name: repaid }))}</div>`
             : '';

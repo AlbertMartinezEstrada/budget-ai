@@ -1,7 +1,8 @@
 import {
     getDebts, createDebt, updateDebt, deleteDebt, removeDebtReceipt, restoreDebtReceipt,
-    getCategories, formatCurrency, escapeHtml
+    settleDebtManually, undoDebtManualSettlement, getPeople, getCategories, formatCurrency, escapeHtml
 } from '../../api.js';
+import { groupByPerson } from '../../debtLinks.js';
 import { categoryOptions, leafCategories, EXPENSE_SECTIONS } from '../../categoryOptions.js';
 import { isActiveReceipt, receiptLabel, receiptStatusLabel, samePeriod } from '../../debtReceipts.js';
 import { t, formatDate } from '../../i18n.js';
@@ -12,7 +13,12 @@ import { t, formatDate } from '../../i18n.js';
  * Aquesta vista només porta el compte de qui deu què i com s'ha de tornar. El
  * que ja s'ha retornat no s'escriu aquí: surt dels moviments vinculats al
  * deute, que es vinculen des de Transaccions. Així no hi ha dues xifres que
- * puguin deixar de quadrar.
+ * puguin deixar de quadrar. L'única excepció és marcar-lo com a pagat a mà
+ * (un sopar que et tornen en efectiu): el backend ho guarda a part, sense
+ * inventar-se cap moviment, i es pot desfer.
+ *
+ * Els deutes amb persona van en un bloc per persona; els que no en tenen, per
+ * sentit, com sempre.
  */
 
 /** Les claus dels textos que canvien segons qui deu a qui. */
@@ -68,6 +74,7 @@ const DEFAULT_REPAYMENT_LEAF = 'Pagament de deutes';
 
 let debts = [];
 let categories = [];
+let people = [];
 const expandedDebts = new Set();
 /** El rebut que s'està a punt de treure: { id, date }. */
 let pendingRemoval = null;
@@ -99,6 +106,12 @@ export async function initDebts(container) {
                             <option value="DEC">${t('debts.direction-owe-option')}</option>
                             <option value="EM_DEUEN">${t('debts.direction-owed-option')}</option>
                         </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1" for="debt-person">${t('debts.person')}</label>
+                        <input type="text" id="debt-person" class="form-control" list="debt-people-options"
+                               autocomplete="off" placeholder="${t('debts.person-placeholder')}">
+                        <datalist id="debt-people-options"></datalist>
                     </div>
                     <div>
                         <label class="block text-sm font-medium mb-1" for="debt-name">${t('debts.name')}</label>
@@ -222,7 +235,8 @@ export async function initDebts(container) {
 
 async function loadDebts() {
     try {
-        debts = await getDebts();
+        [debts, people] = await Promise.all([getDebts(), getPeople().catch(() => people)]);
+        fillPeopleOptions();
         render();
     } catch (error) {
         console.error('Error carregant deutes:', error);
@@ -243,14 +257,22 @@ function fillCategorySelect() {
         + categoryOptions(categories, { sections: EXPENSE_SECTIONS });
 }
 
+function fillPeopleOptions() {
+    document.getElementById('debt-people-options').innerHTML = people
+        .map(person => `<option value="${escapeHtml(person.nom)}"></option>`).join('');
+}
+
 // ============ LLISTA ============
 
 function render() {
     renderTotals();
 
+    const { people: blocks, withoutPerson } = groupByPerson(debts);
+    // Si tots els deutes tenen persona, les seccions per sentit només dirien "cap".
+    const showDirections = withoutPerson.length > 0 || blocks.length === 0;
     const list = document.getElementById('debts-list');
-    list.innerHTML = Object.entries(DIRECTIONS).map(([direction, labels]) => {
-        const ofDirection = debts.filter(debt => debt.direccio === direction);
+    list.innerHTML = (blocks.length > 0 ? renderPeople(blocks) : '') + (!showDirections ? '' : Object.entries(DIRECTIONS).map(([direction, labels]) => {
+        const ofDirection = withoutPerson.filter(debt => debt.direccio === direction);
         return `
             <section>
                 <h3 class="text-lg font-semibold text-slate-800 dark:text-slate-100 mb-3">${t(labels.titol)}</h3>
@@ -261,7 +283,109 @@ function render() {
                        </div>`}
             </section>
         `;
-    }).join('');
+    }).join(''));
+}
+
+/** Un bloc per persona: què em deu i què li dec, i cada deute en una línia. */
+function renderPeople(blocks) {
+    return `
+        <section>
+            <h3 class="text-lg font-semibold text-slate-800 dark:text-slate-100 mb-3">${t('debts.people-title')}</h3>
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+                ${blocks.map(renderPersonBlock).join('')}
+            </div>
+        </section>
+    `;
+}
+
+function renderPersonBlock(block) {
+    const balances = [
+        block.owedToMe > 0
+            ? `<span class="text-green-700">${escapeHtml(t('debts.person-owes-me', { amount: formatCurrency(block.owedToMe) }))}</span>`
+            : '',
+        block.iOwe > 0
+            ? `<span class="text-red-600">${escapeHtml(t('debts.person-i-owe', { amount: formatCurrency(block.iOwe) }))}</span>`
+            : ''
+    ].filter(Boolean);
+    return `
+        <div class="bg-white dark:bg-slate-800 rounded-3xl p-4 shadow-xs border" data-person="${block.person.id}">
+            <div class="flex flex-wrap justify-between items-baseline gap-2 mb-2">
+                <h4 class="font-semibold text-lg flex items-center gap-1">
+                    <span class="material-symbols-outlined text-base" aria-hidden="true">person</span>
+                    <span data-person-name>${escapeHtml(block.person.nom)}</span>
+                </h4>
+                <div class="text-sm font-medium flex gap-3">
+                    ${balances.length > 0 ? balances.join('') : `<span class="text-slate-500 dark:text-slate-400">${t('debts.person-even')}</span>`}
+                </div>
+            </div>
+            <div class="divide-y divide-slate-100 dark:divide-slate-700/50">
+                ${block.debts.map(renderPersonDebt).join('')}
+            </div>
+        </div>
+    `;
+}
+
+/** «Sopar · 8 € de 8 €» amb les accions, i el detall a sota si s'obre. */
+function renderPersonDebt(debt) {
+    const labels = DIRECTIONS[debt.direccio] || DIRECTIONS.DEC;
+    const amount = Number.parseFloat(debt.import) || 0;
+    const pending = Number.parseFloat(debt.pendent) || 0;
+    const overdue = Number.parseFloat(debt.endarrerit) || 0;
+    const expanded = expandedDebts.has(debt.id);
+    return `
+        <div class="py-2" data-debt="${debt.id}">
+            <div class="flex items-center gap-2">
+                <div class="flex-1 min-w-0 ${debt.saldat ? 'opacity-60' : ''}">
+                    <div class="font-medium truncate">${escapeHtml(debt.nom)}</div>
+                    <div class="text-xs text-slate-500 dark:text-slate-400">
+                        ${escapeHtml(t('debts.lent-on', { amount: formatCurrency(amount), date: formatDate(debt.data) }))}
+                    </div>
+                </div>
+                <div class="text-right shrink-0 ${debt.saldat ? 'opacity-60' : ''}">
+                    <div class="font-semibold ${debt.direccio === 'DEC' ? 'text-red-600' : 'text-green-700'}">${formatCurrency(pending)}</div>
+                    <div class="text-xs text-slate-500 dark:text-slate-400">${t(labels.pendent)}</div>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                    ${statusBadge(debt, overdue)}
+                    ${debtActions(debt)}
+                </div>
+            </div>
+            ${manualSettlementLine(debt)}
+            <button data-action="toggle" data-id="${debt.id}" class="mt-1 text-xs text-primary hover:underline flex items-center gap-1">
+                <span class="material-symbols-outlined text-sm">${expanded ? 'expand_less' : 'expand_more'}</span>
+                ${t(expanded ? 'debts.hide' : 'debts.show-details')}
+            </button>
+            ${expanded ? renderDetails(debt) : ''}
+        </div>
+    `;
+}
+
+/** Marcar com a pagat (si encara queda res), editar i esborrar. */
+function debtActions(debt) {
+    return `
+        ${debt.saldat ? '' : `
+            <button data-action="settle" data-id="${debt.id}" class="p-1 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 text-emerald-700 rounded-lg"
+                    title="${t('debts.mark-paid')}" aria-label="${t('debts.mark-paid')}">
+                <span class="material-symbols-outlined text-sm">task_alt</span>
+            </button>`}
+        <button data-action="edit" data-id="${debt.id}" class="p-1 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg" title="${t('common.edit')}">
+            <span class="material-symbols-outlined text-sm">edit</span>
+        </button>
+        <button data-action="delete" data-id="${debt.id}" class="p-1 hover:bg-red-50 dark:hover:bg-red-500/10 text-red-600 rounded-lg" title="${t('common.delete')}">
+            <span class="material-symbols-outlined text-sm">delete</span>
+        </button>
+    `;
+}
+
+/** Si s'ha marcat a mà: quan i quant sense moviment, i com desfer-ho. */
+function manualSettlementLine(debt) {
+    if (!debt.saldat_a_ma) return '';
+    return `
+        <div class="text-xs text-emerald-700 dark:text-emerald-300 mt-1 flex items-center gap-2">
+            <span>${escapeHtml(t('debts.settled-manually', { date: formatDate(debt.saldat_a_ma), amount: formatCurrency(debt.pagat_a_ma) }))}</span>
+            <button data-action="undo-settle" data-id="${debt.id}" class="text-primary hover:underline">${t('debts.undo-settle')}</button>
+        </div>
+    `;
 }
 
 function renderTotals() {
@@ -309,12 +433,7 @@ function renderCard(debt) {
                 </div>
                 <div class="flex items-center gap-1 shrink-0">
                     ${statusBadge(debt, overdue)}
-                    <button data-action="edit" data-id="${debt.id}" class="p-1 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg" title="${t('common.edit')}">
-                        <span class="material-symbols-outlined text-sm">edit</span>
-                    </button>
-                    <button data-action="delete" data-id="${debt.id}" class="p-1 hover:bg-red-50 dark:hover:bg-red-500/10 text-red-600 rounded-lg" title="${t('common.delete')}">
-                        <span class="material-symbols-outlined text-sm">delete</span>
-                    </button>
+                    ${debtActions(debt)}
                 </div>
             </div>
 
@@ -328,6 +447,7 @@ function renderCard(debt) {
             <div class="text-xs text-slate-500 dark:text-slate-400 mb-3">
                 ${escapeHtml(t(labels.retornat, { repaid: formatCurrency(repaid), amount: formatCurrency(amount) }))}
                 ${discounted > 0 ? ` · ${escapeHtml(t('debts.discounted', { amount: formatCurrency(discounted) }))}` : ''}
+                ${manualSettlementLine(debt)}
             </div>
 
             <div class="text-sm space-y-1">
@@ -537,6 +657,17 @@ async function handleListClick(event) {
         return;
     }
 
+    if (button.dataset.action === 'settle' && debt) {
+        if (!confirm(t('debts.mark-paid-confirm', { name: debt.nom, amount: formatCurrency(debt.pendent) }))) return;
+        await runAndReload(button, () => settleDebtManually(id), 'debts.settle-failed');
+        return;
+    }
+
+    if (button.dataset.action === 'undo-settle') {
+        await runAndReload(button, () => undoDebtManualSettlement(id), 'debts.undo-settle-failed');
+        return;
+    }
+
     if (button.dataset.action === 'remove-receipt' && debt) {
         openReceiptModal(debt, button.dataset.date);
         return;
@@ -565,6 +696,17 @@ async function handleListClick(event) {
             alert(error.message || t('debts.delete-failed'));
             button.disabled = false;
         }
+    }
+}
+
+async function runAndReload(button, action, failureKey) {
+    button.disabled = true;
+    try {
+        await action();
+        await loadDebts();
+    } catch (error) {
+        alert(error.message || t(failureKey));
+        button.disabled = false;
     }
 }
 
@@ -631,6 +773,7 @@ function openModal(debt = null) {
     document.getElementById('debt-id').value = debt?.id || '';
     document.getElementById('debt-direction').value = debt?.direccio || 'DEC';
     document.getElementById('debt-name').value = debt?.nom || '';
+    document.getElementById('debt-person').value = debt?.persona?.nom || '';
     document.getElementById('debt-amount').value = debt ? Number.parseFloat(debt.import) : '';
     document.getElementById('debt-date').value = debt?.data || todayInputValue();
     document.getElementById('debt-plan').value = debt?.forma_retorn || 'LLIURE';
@@ -750,6 +893,10 @@ async function handleSubmit(event) {
         payload.frequencia = document.getElementById('debt-frequency').value;
         payload.data_primer_pagament = document.getElementById('debt-first-date').value || null;
     }
+    // Pel nom: el backend la busca o la crea. En editar, buidar-lo la treu.
+    const personName = document.getElementById('debt-person').value.trim();
+    if (personName) payload.persona = { nom: personName };
+    else if (id) payload.persona = { id: -1 };
     const categoryId = Number.parseInt(document.getElementById('debt-category').value, 10);
     if (direction === 'DEC' && plan !== 'LLIURE' && categoryId > 0) {
         payload.category = { id: categoryId };

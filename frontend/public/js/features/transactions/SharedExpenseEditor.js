@@ -1,21 +1,33 @@
 import { formatCurrency, escapeHtml } from '../../api.js';
 import { t, formatDate } from '../../i18n.js';
-import { equalShare, balanceOf } from '../../sharedExpense.js';
+import { equalShare, splitBalance, likelyDebtor } from '../../sharedExpense.js';
 
 /**
  * Els dos formularis d'una despesa compartida: compartir un pagament (el sopar
- * de 40 € entre quatre, amb els Bizums que ja han arribat) i vincular un Bizum
- * que arriba tard al deute que torna.
+ * de 50 € on Joan em deu 15 € i la Marta 10 €, amb els Bizums que ja han
+ * arribat) i vincular un Bizum que arriba tard al deute que torna.
  *
  * Els fan servir Transaccions, on es desa de seguida, i la revisió d'un
  * extracte, on es guarda a les files fins que es confirma la importació. Per
  * això no criden l'API: qui els obre diu què vol dir desar.
  */
 
+/** El que no deixa desar un repartiment, en paraules (splitBalance). */
+const PROBLEM_KEYS = {
+    'no-debtors': 'shared.problem-no-debtors',
+    'name-missing': 'shared.problem-name-missing',
+    'name-twice': 'shared.problem-name-twice',
+    'amount-invalid': 'shared.problem-amount-invalid',
+    'repaid-too-much': 'shared.problem-repaid-too-much'
+};
+
 /**
- * @param save   async (pagament, { nom, part_meva, cobraments }) => desa-ho; si llança, el missatge surt al formulari
+ * @param save   async (pagament, { nom, deutors: [{ nom, import, cobraments }] }) => desa-ho;
+ *               si llança, el missatge surt al formulari
  * @param remove async (pagament) => desfà l'agrupació; només a la revisió, abans d'importar
- * @returns open(pagament, { candidates, current }) on cada candidat és { key, data, empresa, cost }
+ * @returns open(pagament, { candidates, people, current }) on cada candidat és
+ *          { key, data, empresa, cost }, people les persones que ja hi ha i
+ *          current { nom, deutors } si ja estava compartit
  */
 export function setUpSharedExpenseEditor(container, { save, remove = null }) {
     container.insertAdjacentHTML('beforeend', `
@@ -29,17 +41,17 @@ export function setUpSharedExpenseEditor(container, { save, remove = null }) {
                         <label class="block text-sm font-medium mb-1" for="shared-name">${t('shared.name')}</label>
                         <input type="text" id="shared-name" class="form-control" placeholder="${t('shared.name-placeholder')}">
                     </div>
-                    <div class="grid grid-cols-2 gap-3">
-                        <div>
-                            <label class="block text-sm font-medium mb-1" for="shared-people">${t('shared.people')}</label>
-                            <input type="number" id="shared-people" class="form-control" min="2" step="1">
-                        </div>
-                        <div>
-                            <label class="block text-sm font-medium mb-1" for="shared-mine">${t('shared.my-share')}</label>
-                            <input type="number" id="shared-mine" class="form-control" min="0" step="0.01">
+                    <div>
+                        <p class="block text-sm font-medium mb-1">${t('shared.debtors')}</p>
+                        <p class="text-xs text-gray-500 dark:text-slate-400 mb-2">${t('shared.debtors-hint')}</p>
+                        <div id="shared-debtors" class="space-y-2"></div>
+                        <datalist id="shared-people-options"></datalist>
+                        <div class="flex flex-wrap gap-2 mt-2">
+                            <button type="button" id="shared-add-person" class="btn btn-sm btn-outline">${t('shared.add-person')}</button>
+                            <button type="button" id="shared-equal" class="btn btn-sm btn-outline">${t('shared.split-equally')}</button>
                         </div>
                     </div>
-                    <p id="shared-owed" class="text-sm font-medium"></p>
+                    <p id="shared-mine" class="text-sm font-medium"></p>
                     <div>
                         <p class="block text-sm font-medium mb-1">${t('shared.repayments')}</p>
                         <p class="text-xs text-gray-500 dark:text-slate-400 mb-2">${t('shared.repayments-hint')}</p>
@@ -61,13 +73,15 @@ export function setUpSharedExpenseEditor(container, { save, remove = null }) {
 
     const modal = document.getElementById('shared-modal');
     const nameInput = document.getElementById('shared-name');
-    const peopleInput = document.getElementById('shared-people');
-    const mineInput = document.getElementById('shared-mine');
+    const debtorsList = document.getElementById('shared-debtors');
     const candidatesList = document.getElementById('shared-candidates');
     const error = document.getElementById('shared-error');
     const saveButton = document.getElementById('shared-save');
     let current = null;
     let candidates = [];
+    // El que hi ha al formulari: qui deu què, i de qui és cada Bizum marcat.
+    let debtors = [];
+    const chosen = new Map();
 
     const close = () => {
         modal.classList.add('hidden');
@@ -75,39 +89,130 @@ export function setUpSharedExpenseEditor(container, { save, remove = null }) {
         current = null;
     };
 
-    const chosenKeys = () => [...candidatesList.querySelectorAll('input[data-candidate]:checked')]
-        .map(checkbox => checkbox.value);
+    const debtorLabel = (index) => debtors[index]?.nom?.trim() || t('shared.person-number', { number: index + 1 });
 
-    /** Diu quant em deuen i quant en falta, i només deixa desar si quadra. */
-    function refresh() {
-        if (!current) return;
-        const chosen = new Set(chosenKeys());
-        const amounts = candidates.filter(candidate => chosen.has(String(candidate.key))).map(candidate => candidate.cost);
-        const balance = balanceOf(current.cost, mineInput.value, amounts);
-
-        const owed = document.getElementById('shared-owed');
-        owed.textContent = balance.validShare
-            ? t('shared.owed', { amount: formatCurrency(balance.owed) })
-            : t('shared.invalid-share', { total: formatCurrency(current.cost) });
-        owed.classList.toggle('text-error', !balance.validShare);
-
-        const summary = document.getElementById('shared-balance');
-        summary.textContent = balance.tooMuch
-            ? t('shared.too-much', { repaid: formatCurrency(balance.repaid), owed: formatCurrency(balance.owed) })
-            : t('shared.balance', { repaid: formatCurrency(balance.repaid), pending: formatCurrency(balance.pending) });
-        summary.classList.toggle('text-error', balance.tooMuch);
-        saveButton.disabled = !balance.validShare || balance.tooMuch;
+    function renderDebtors() {
+        debtorsList.innerHTML = debtors.map((debtor, index) => `
+            <div class="flex gap-2 items-center" data-debtor="${index}">
+                <input type="text" class="form-control flex-1 min-w-0" data-field="nom" list="shared-people-options"
+                       value="${escapeHtml(debtor.nom)}" placeholder="${t('shared.person-placeholder')}"
+                       aria-label="${t('shared.person-name')}">
+                <input type="number" class="form-control w-28" data-field="import" min="0.01" step="0.01"
+                       value="${escapeHtml(String(debtor.import))}" aria-label="${t('shared.person-amount')}">
+                <button type="button" class="btn btn-sm btn-outline" data-remove-debtor="${index}"
+                        title="${t('shared.remove-person')}" ${debtors.length === 1 ? 'disabled' : ''}>
+                    <span class="material-symbols-outlined text-sm">close</span>
+                </button>
+            </div>`).join('');
     }
 
-    // Canviar quantes persones són torna a repartir a parts iguals; la meva
-    // part es pot retocar després (si he pagat de més, la pujo).
-    peopleInput.addEventListener('input', () => {
+    function renderCandidates() {
+        candidatesList.innerHTML = candidates.length === 0
+            ? `<p class="text-sm text-gray-500 dark:text-slate-400">${t('shared.no-candidates')}</p>`
+            : candidates.map(candidate => {
+                const key = String(candidate.key);
+                const isChosen = chosen.has(key);
+                return `
+                <div class="flex flex-wrap items-center gap-2 text-sm">
+                    <label class="flex items-center gap-2 flex-1 min-w-0">
+                        <input type="checkbox" data-candidate value="${escapeHtml(key)}" ${isChosen ? 'checked' : ''}>
+                        <span class="truncate">${escapeHtml(formatDate(candidate.data))} · ${escapeHtml(candidate.empresa || t('common.unknown'))}</span>
+                        <span class="ml-auto text-success">+${escapeHtml(formatCurrency(candidate.cost))}</span>
+                    </label>
+                    ${isChosen ? `
+                        <select class="form-control w-36" data-candidate-debtor="${escapeHtml(key)}" aria-label="${t('shared.repayment-from')}">
+                            ${debtors.map((debtor, index) => `<option value="${index}" ${chosen.get(key) === index ? 'selected' : ''}>${escapeHtml(debtorLabel(index))}</option>`).join('')}
+                        </select>` : ''}
+                </div>`;
+            }).join('');
+    }
+
+    const repayments = () => [...chosen.entries()].map(([key, debtor]) => ({
+        debtor,
+        cost: candidates.find(candidate => String(candidate.key) === key)?.cost
+    }));
+
+    /** La meva part, i si es pot desar: el mateix criteri que el backend. */
+    function refresh() {
         if (!current) return;
-        mineInput.value = equalShare(current.cost, peopleInput.value).mine.toFixed(2);
+        const balance = splitBalance(current.cost, debtors, repayments());
+
+        const mine = document.getElementById('shared-mine');
+        mine.textContent = balance.mine >= 0
+            ? t('shared.mine-line', { amount: formatCurrency(balance.mine) })
+            : t('shared.over-total', { owed: formatCurrency(balance.owed), total: formatCurrency(current.cost) });
+        mine.classList.toggle('text-error', balance.mine < 0);
+
+        document.getElementById('shared-balance').textContent = t('shared.balance', {
+            repaid: formatCurrency(balance.repaid),
+            pending: formatCurrency(Math.max(0, balance.owed - balance.repaid))
+        });
+
+        // Passar-se del total ja ho diu la línia de la meva part.
+        const problem = balance.problem && balance.problem !== 'over-total' ? t(PROBLEM_KEYS[balance.problem]) : '';
+        error.textContent = problem;
+        error.classList.toggle('hidden', !problem);
+        saveButton.disabled = Boolean(balance.problem);
+    }
+
+    debtorsList.addEventListener('input', (event) => {
+        const row = event.target.closest('[data-debtor]');
+        if (!row) return;
+        debtors[Number(row.dataset.debtor)][event.target.dataset.field] = event.target.value;
+        // El nom surt al desplegable de cada Bizum.
+        if (event.target.dataset.field === 'nom') {
+            candidatesList.querySelectorAll('select[data-candidate-debtor] option').forEach(option => {
+                option.textContent = debtorLabel(Number(option.value));
+            });
+        }
         refresh();
     });
-    mineInput.addEventListener('input', refresh);
-    candidatesList.addEventListener('change', refresh);
+    debtorsList.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-remove-debtor]');
+        if (!button || debtors.length === 1) return;
+        const removed = Number(button.dataset.removeDebtor);
+        debtors.splice(removed, 1);
+        // Els Bizums de qui es treu tornen a quedar sense triar; els de després, una fila amunt.
+        for (const [key, debtor] of [...chosen.entries()]) {
+            if (debtor === removed) chosen.delete(key);
+            else if (debtor > removed) chosen.set(key, debtor - 1);
+        }
+        renderDebtors();
+        renderCandidates();
+        refresh();
+    });
+    document.getElementById('shared-add-person').addEventListener('click', () => {
+        debtors.push({ nom: '', import: '' });
+        renderDebtors();
+        renderCandidates();
+        refresh();
+        debtorsList.querySelector(`[data-debtor="${debtors.length - 1}"] input[data-field="nom"]`)?.focus();
+    });
+    // A parts iguals entre jo i les persones de la llista; el cèntim que no es
+    // reparteix és meu. Després es pot retocar cada import.
+    document.getElementById('shared-equal').addEventListener('click', () => {
+        if (!current) return;
+        const { each } = equalShare(current.cost, debtors.length + 1);
+        debtors.forEach(debtor => { debtor.import = each.toFixed(2); });
+        renderDebtors();
+        refresh();
+    });
+
+    candidatesList.addEventListener('change', (event) => {
+        if (event.target.matches('input[data-candidate]')) {
+            const key = event.target.value;
+            if (event.target.checked) {
+                const cost = candidates.find(candidate => String(candidate.key) === key)?.cost;
+                chosen.set(key, likelyDebtor(cost, debtors, new Set(chosen.values())));
+            } else {
+                chosen.delete(key);
+            }
+            renderCandidates();
+        } else if (event.target.matches('select[data-candidate-debtor]')) {
+            chosen.set(event.target.dataset.candidateDebtor, Number(event.target.value));
+        }
+        refresh();
+    });
 
     document.getElementById('shared-cancel').addEventListener('click', close);
     modal.addEventListener('click', (event) => {
@@ -120,14 +225,17 @@ export function setUpSharedExpenseEditor(container, { save, remove = null }) {
         try {
             await save(current, {
                 nom: nameInput.value.trim(),
-                part_meva: Number.parseFloat(mineInput.value),
-                cobraments: chosenKeys()
+                deutors: debtors.map((debtor, index) => ({
+                    nom: debtor.nom.trim(),
+                    import: Number.parseFloat(debtor.import),
+                    cobraments: [...chosen.entries()].filter(([, debtorIndex]) => debtorIndex === index).map(([key]) => key)
+                }))
             });
             close();
         } catch (failure) {
             error.textContent = failure.message || t('shared.save-failed');
             error.classList.remove('hidden');
-            refresh();
+            saveButton.disabled = false;
         }
     });
 
@@ -137,7 +245,7 @@ export function setUpSharedExpenseEditor(container, { save, remove = null }) {
         close();
     });
 
-    return function open(payment, { candidates: offered = [], current: existing = null } = {}) {
+    return function open(payment, { candidates: offered = [], people = [], current: existing = null } = {}) {
         current = payment;
         candidates = offered;
         error.classList.add('hidden');
@@ -147,23 +255,21 @@ export function setUpSharedExpenseEditor(container, { save, remove = null }) {
             date: formatDate(payment.data),
             amount: formatCurrency(payment.cost)
         });
+        document.getElementById('shared-people-options').innerHTML = people
+            .map(person => `<option value="${escapeHtml(person.nom)}"></option>`).join('');
         nameInput.value = existing?.nom ?? (payment.empresa || '');
-        peopleInput.value = existing ? '' : '2';
-        mineInput.value = existing
-            ? Number(existing.part_meva).toFixed(2)
-            : equalShare(payment.cost, 2).mine.toFixed(2);
 
-        const chosen = new Set((existing?.cobraments || []).map(String));
-        candidatesList.innerHTML = offered.length === 0
-            ? `<p class="text-sm text-gray-500 dark:text-slate-400">${t('shared.no-candidates')}</p>`
-            : offered.map(candidate => `
-                <label class="flex items-center gap-2 text-sm">
-                    <input type="checkbox" data-candidate value="${escapeHtml(String(candidate.key))}"
-                           ${chosen.has(String(candidate.key)) ? 'checked' : ''}>
-                    <span>${escapeHtml(formatDate(candidate.data))} · ${escapeHtml(candidate.empresa || t('common.unknown'))}</span>
-                    <span class="ml-auto text-success">+${escapeHtml(formatCurrency(candidate.cost))}</span>
-                </label>`).join('');
+        chosen.clear();
+        if (existing?.deutors?.length) {
+            debtors = existing.deutors.map(debtor => ({ nom: debtor.nom, import: Number(debtor.import).toFixed(2) }));
+            existing.deutors.forEach((debtor, index) => (debtor.cobraments || []).forEach(key => chosen.set(String(key), index)));
+        } else {
+            // Per començar, una persona i la meitat per a cadascú.
+            debtors = [{ nom: '', import: equalShare(payment.cost, 2).each.toFixed(2) }];
+        }
 
+        renderDebtors();
+        renderCandidates();
         document.getElementById('shared-remove').classList.toggle('hidden', !(remove && existing));
         refresh();
         modal.classList.remove('hidden');

@@ -42,6 +42,7 @@ class DebtServiceTest {
     @Mock private CategoryRepository categoryRepository;
     @Mock private CategoryHierarchyService hierarchyService;
     @Mock private DebtRemovedReceiptRepository removedReceiptRepository;
+    @Mock private PersonService personService;
     @InjectMocks private DebtService service;
 
     private static final LocalDate LOAN_DATE = LocalDate.of(2026, 9, 10);

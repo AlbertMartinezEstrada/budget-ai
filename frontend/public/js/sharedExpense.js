@@ -28,28 +28,6 @@ export function equalShare(total, people) {
     return { mine: mine / 100, each: each / 100, owed: (totalCents - mine) / 100 };
 }
 
-/**
- * El que em deuen, el que m'han tornat els Bizums triats i el que en falta.
- *
- * `validShare` és fals si la meva part no és de 0 a menys del total (tot meu
- * no seria cap despesa compartida), i `tooMuch` si els Bizums sumen més del
- * que em deuen: el backend ho rebutjaria igual.
- */
-export function balanceOf(total, myShare, repaymentAmounts = []) {
-    const totalCents = toCents(total);
-    const mineCents = toCents(myShare);
-    const owedCents = totalCents - mineCents;
-    const repaidCents = repaymentAmounts.reduce((sum, amount) => sum + toCents(amount), 0);
-    return {
-        owed: owedCents / 100,
-        repaid: repaidCents / 100,
-        pending: (owedCents - repaidCents) / 100,
-        validShare: myShare !== '' && myShare !== null && myShare !== undefined
-            && mineCents >= 0 && mineCents < totalCents,
-        tooMuch: repaidCents > owedCents
-    };
-}
-
 const hasParts = (movement) => (movement.parts || []).length > 0;
 const hasDebt = (movement) => Number(movement.deute_id) > 0;
 const isTransfer = (movement) => Number(movement.compte_contrapart_id) > 0;
@@ -101,4 +79,70 @@ export function openSharedExpenseDebts(debts) {
     const advanceCounts = (debt) => (debt.moviments || [])
         .some(movement => movement.type === 'EXPENSE' && !movement.exclos_pressupost);
     return debts.filter(debt => debt.direccio === 'EM_DEUEN' && toCents(debt.pendent) > 0 && !advanceCounts(debt));
+}
+
+const sameName = (left, right) => String(left || '').trim().toLocaleLowerCase() === String(right || '').trim().toLocaleLowerCase();
+
+/**
+ * El repartiment a mà d'una despesa compartida: el que em deu cada persona,
+ * els Bizums que ja me n'han tornat la part, i la meva part, que és el que
+ * queda. Diu si es pot desar i, si no, per què, amb el mateix criteri que el
+ * backend (SharedExpenseService).
+ *
+ * @param debtors    [{ nom, import }] en l'ordre de la pantalla
+ * @param repayments [{ debtor, cost }]: cada Bizum triat i de quina fila és
+ * @returns {{ mine, owed, repaid, rows: Array, problem: string|null }}
+ *   rows    per persona: { amount, repaid, pending, tooMuch }
+ *   problem la primera cosa que no quadra (null si es pot desar): 'no-debtors',
+ *           'name-missing', 'name-twice', 'amount-invalid', 'over-total' o 'repaid-too-much'
+ */
+export function splitBalance(total, debtors = [], repayments = []) {
+    const totalCents = toCents(total);
+    const rows = debtors.map((debtor, index) => {
+        const amountCents = toCents(debtor.import);
+        const repaidCents = repayments
+            .filter(repayment => Number(repayment.debtor) === index)
+            .reduce((sum, repayment) => sum + toCents(repayment.cost), 0);
+        return {
+            amount: amountCents / 100,
+            repaid: repaidCents / 100,
+            pending: (amountCents - repaidCents) / 100,
+            tooMuch: repaidCents > amountCents
+        };
+    });
+    const owedCents = rows.reduce((sum, row) => sum + Math.round(row.amount * 100), 0);
+    const mineCents = totalCents - owedCents;
+
+    // Més que zero i amb cèntims com a molt: 12,345 € no es pot repartir.
+    const amountInvalid = (raw) => {
+        const value = Number.parseFloat(raw);
+        return !(value > 0) || Math.abs(value * 100 - Math.round(value * 100)) > 1e-6;
+    };
+    let problem = null;
+    if (debtors.length === 0) problem = 'no-debtors';
+    else if (debtors.some(debtor => !String(debtor.nom || '').trim())) problem = 'name-missing';
+    else if (debtors.some((debtor, index) => debtors.findIndex(other => sameName(other.nom, debtor.nom)) !== index)) problem = 'name-twice';
+    else if (debtors.some(debtor => amountInvalid(debtor.import))) problem = 'amount-invalid';
+    else if (mineCents < 0) problem = 'over-total';
+    else if (rows.some(row => row.tooMuch)) problem = 'repaid-too-much';
+
+    return {
+        mine: mineCents / 100,
+        owed: owedCents / 100,
+        repaid: rows.reduce((sum, row) => sum + Math.round(row.repaid * 100), 0) / 100,
+        rows,
+        problem
+    };
+}
+
+/**
+ * A quina persona va un Bizum que es marca: la primera a qui li toca
+ * exactament aquest import i encara no en té cap, o si no, la primera.
+ *
+ * @param taken les files que ja tenen algun Bizum
+ */
+export function likelyDebtor(cost, debtors, taken = new Set()) {
+    const cents = toCents(cost);
+    const exact = debtors.findIndex((debtor, index) => !taken.has(index) && toCents(debtor.import) === cents);
+    return exact >= 0 ? exact : 0;
 }

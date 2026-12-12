@@ -106,6 +106,30 @@ public class Debt {
     @JsonProperty("notes")
     private String notes;
 
+    /**
+     * Amb qui és el deute: qui me'l deu o a qui el dec. Opcional: la Steam
+     * Deck a terminis no és de ningú. Deutes en mostra els d'una persona junts.
+     *
+     * A les peticions pot arribar només amb el nom, i llavors es busca o es
+     * crea (PersonService); en una actualització, un identificador negatiu el
+     * treu, com el deute_id d'un moviment.
+     */
+    @ManyToOne
+    @JoinColumn(name = "persona_id")
+    @JsonProperty("persona")
+    private Person person;
+
+    /**
+     * El dia que es va marcar com a pagat a mà, sense cap moviment: uns diners
+     * en efectiu, o un deute que es dona per tancat. Llavors no queda res
+     * pendent, però el que han retornat els moviments continua sent el que és.
+     * Es marca i es desfà amb DebtController, mai amb l'alta o l'edició.
+     */
+    @Column(name = "saldat_a_ma")
+    @JsonFormat(pattern = "yyyy-MM-dd")
+    @JsonProperty(value = "saldat_a_ma", access = JsonProperty.Access.READ_ONLY)
+    private LocalDate manuallySettledOn;
+
     @Column(name = "created_at", updatable = false)
     @JsonProperty("created_at")
     private LocalDateTime createdAt;
@@ -161,6 +185,22 @@ public class Debt {
     @JsonProperty("pendent")
     public BigDecimal getPending() {
         if (amount == null) return null;
+        if (manuallySettledOn != null) return BigDecimal.ZERO;
+        return pendingByMovements();
+    }
+
+    /**
+     * El que faltava quan es va marcar com a pagat a mà: el que s'ha saldat
+     * sense cap moviment. Zero si no s'ha marcat.
+     */
+    @JsonProperty("pagat_a_ma")
+    public BigDecimal getManuallyPaid() {
+        if (amount == null || manuallySettledOn == null) return BigDecimal.ZERO;
+        return pendingByMovements();
+    }
+
+    /** El que falta segons els moviments i els rebuts descomptats, sense la marca. */
+    private BigDecimal pendingByMovements() {
         BigDecimal returned = repaid != null ? repaid : BigDecimal.ZERO;
         BigDecimal rebate = discounted != null ? discounted : BigDecimal.ZERO;
         return amount.subtract(rebate).subtract(returned).max(BigDecimal.ZERO);

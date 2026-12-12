@@ -37,6 +37,13 @@ CREATE TABLE IF NOT EXISTS accounts (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
+-- Les persones dels deutes: qui em deu la seva part d'un sopar, a qui dec un
+-- préstec. Deutes ensenya junts els d'una mateixa persona.
+CREATE TABLE IF NOT EXISTS people (
+    id BIGSERIAL PRIMARY KEY,
+    nom VARCHAR(150) NOT NULL UNIQUE
+);
+
 -- Deutes i préstecs, en els dos sentits: el que dec i el que em deuen.
 -- No són ni un ingrés ni una despesa: quan em deixen 1.000 € el saldo puja però
 -- no soc més ric. Aquí només es porta qui deu què i com s'ha acordat tornar-ho.
@@ -58,7 +65,12 @@ CREATE TABLE IF NOT EXISTS debts (
     -- Fulla on el pressupost reserva les quotes d'un deute que dec.
     category_id BIGINT REFERENCES categories(id) ON DELETE SET NULL,
     notes TEXT,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    -- Amb qui és el deute. Opcional: un préstec del banc no és de ningú.
+    persona_id BIGINT REFERENCES people(id) ON DELETE SET NULL,
+    -- El dia que es va marcar com a pagat a mà, sense cap moviment (efectiu,
+    -- o es dona per tancat). Llavors no queda res pendent.
+    saldat_a_ma DATE
 );
 
 -- Rebuts trets del calendari d'un deute a quotes. Amb descompte zero, saltat:

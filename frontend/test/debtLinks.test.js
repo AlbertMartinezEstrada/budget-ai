@@ -32,3 +32,32 @@ test('cada deute diu en quin sentit va, i si ja està saldat', () => {
     assert.notEqual(module.debtOptionLabel({ nom: 'Sopar', direccio: 'EM_DEUEN' }),
         module.debtOptionLabel({ nom: 'Sopar', direccio: 'DEC' }));
 });
+
+test('els deutes d\'una persona van junts, amb el que em deu i el que li dec', () => {
+    const joan = { id: 1, nom: 'Joan' };
+    const anna = { id: 2, nom: 'Anna' };
+    const debts = [
+        { id: 10, nom: 'Sopar', direccio: 'EM_DEUEN', pendent: '15.00', persona: joan },
+        { id: 11, nom: 'Aigua de casa', direccio: 'EM_DEUEN', pendent: 0, saldat: true, persona: joan },
+        { id: 12, nom: 'Pica-pica', direccio: 'EM_DEUEN', pendent: '25.10', persona: joan },
+        { id: 13, nom: 'Concert', direccio: 'DEC', pendent: 30, persona: joan },
+        { id: 14, nom: 'Regal', direccio: 'EM_DEUEN', pendent: 5, persona: anna },
+        { id: 15, nom: 'Steam Deck', direccio: 'DEC', pendent: 400 }
+    ];
+    const { people, withoutPerson } = module.groupByPerson(debts);
+
+    assert.deepEqual(people.map(block => block.person.nom), ['Anna', 'Joan']);
+    const joanBlock = people[1];
+    assert.equal(joanBlock.owedToMe, 40.1);
+    assert.equal(joanBlock.iOwe, 30);
+    // El saldat, al final.
+    assert.equal(joanBlock.debts.at(-1).id, 11);
+    assert.deepEqual(withoutPerson.map(debt => debt.id), [15]);
+});
+
+test('el nom d\'un deute porta la persona davant, també al desplegable', () => {
+    const debt = { nom: 'Sopar', direccio: 'EM_DEUEN', persona: { id: 1, nom: 'Joan' } };
+    assert.equal(module.debtDisplayName(debt), 'Joan · Sopar');
+    assert.equal(module.debtDisplayName({ nom: 'Steam Deck' }), 'Steam Deck');
+    assert.match(module.debtOptionLabel(debt), /^Joan · Sopar \(/);
+});

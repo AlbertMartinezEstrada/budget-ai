@@ -1,12 +1,12 @@
 import {
-    getTransactions, getCategories, getCompanies, getAccounts, getDebts,
+    getTransactions, getCategories, getCompanies, getAccounts, getDebts, getPeople,
     createTransaction, updateTransaction, deleteTransaction, saveTransactionParts, shareExpense,
     formatCurrency, escapeHtml
 } from '../../api.js';
 import { categoryOptions, leafCategories, sectionOfCategory } from '../../categoryOptions.js';
 import { counterpartOptions, savingsCategoryHint, transferCounts, transferLabel } from '../../transfers.js';
 import { hasReceiptsToChoose, receiptOptions } from '../../debtReceipts.js';
-import { debtOptionLabel, suggestedDebtCategory } from '../../debtLinks.js';
+import { debtDisplayName, debtOptionLabel, suggestedDebtCategory } from '../../debtLinks.js';
 import { setUpUnmarkedTransfers } from './UnmarkedTransfers.js';
 import { setUpSplitEditor } from './SplitEditor.js';
 import { setUpSharedExpenseEditor, setUpRepaymentPicker } from './SharedExpenseEditor.js';
@@ -298,12 +298,16 @@ export async function initTransactions(container) {
     // Compartir crea un deute: es tornen a carregar perquè la seva etiqueta i
     // el desplegable de l'edició el coneguin.
     openSharer = setUpSharedExpenseEditor(container, {
-        save: async (payment, { nom, part_meva, cobraments }) => {
+        save: async (payment, { nom, deutors }) => {
+            // Cada persona pel nom: el backend la busca o la crea.
             await shareExpense({
                 moviment_id: payment.id,
-                part_meva,
                 nom,
-                cobraments: cobraments.map(key => Number.parseInt(key, 10))
+                deutors: deutors.map(debtor => ({
+                    persona: { nom: debtor.nom },
+                    import: debtor.import,
+                    cobraments: debtor.cobraments.map(key => Number.parseInt(key, 10))
+                }))
             });
             await reloadDebts();
             await loadData();
@@ -339,16 +343,16 @@ function fillDebtOptions(debts) {
  * d'una setmana abans a tres mesos després, també els que el filtre amaga.
  */
 async function openShareFor(payment) {
-    const everything = await getTransactions();
+    const [everything, people] = await Promise.all([getTransactions(), getPeople()]);
     const candidates = repaymentCandidates(payment, everything, { window: { before: 7, after: 90 } })
         .map(movement => ({ key: movement.id, data: movement.data, empresa: movement.empresa, cost: movement.cost }));
-    openSharer(payment, { candidates });
+    openSharer(payment, { candidates, people });
 }
 
 function openRepaymentFor(income) {
     const choices = openSharedExpenseDebts([...debtsById.values()]).map(debt => ({
         value: debt.id,
-        label: t('shared.repay-option-debt', { name: debt.nom, pending: formatCurrency(debt.pendent) })
+        label: t('shared.repay-option-debt', { name: debtDisplayName(debt), pending: formatCurrency(debt.pendent) })
     }));
     openRepaymentPicker(income, { choices });
 }
@@ -789,7 +793,7 @@ function budgetBadges(excluded, debtId) {
             : ''}
         ${debtId
             ? `<span class="badge badge-outline text-sm" title="${t('transactions.debt-badge-title')}">
-                   ${escapeHtml(t('transactions.debt-badge', { name: debtsById.get(debtId)?.nom || '?' }))}
+                   ${escapeHtml(t('transactions.debt-badge', { name: debtsById.has(debtId) ? debtDisplayName(debtsById.get(debtId)) : '?' }))}
                </span>`
             : ''}
     `;
