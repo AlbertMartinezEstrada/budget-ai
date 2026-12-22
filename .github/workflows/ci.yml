@@ -34,14 +34,14 @@ jobs:
 
       - name: Executar els tests unitaris
         working-directory: backend-java
-        run: ./gradlew test --no-daemon
+        run: ../.github/gradle-retry.sh test
 
       # El jar per a la prova de navegador. Es fa aquí, que té la memòria cau
       # de Gradle: compilar des de zero vol baixar-ho tot de Maven Central, que
       # sovint respon 429 (massa peticions) a les màquines de GitHub.
       - name: Empaquetar el backend
         working-directory: backend-java
-        run: ./gradlew assemble --no-daemon
+        run: ../.github/gradle-retry.sh assemble
 
       - name: Guardar el jar per a la prova de navegador
         uses: actions/upload-artifact@v7
@@ -77,7 +77,7 @@ jobs:
       # Testcontainers per aixecar el PostgreSQL de debò.
       - name: Executar els tests d'integració
         working-directory: backend-java
-        run: ./gradlew integrationTest --no-daemon
+        run: ../.github/gradle-retry.sh integrationTest
 
       - name: Publicar l'informe si han fallat
         if: failure()
@@ -273,8 +273,8 @@ jobs:
           docker build -t budget-ai-caddy:ci -f frontend/Dockerfile.prod ./frontend
           docker run --rm -e APP_DOMAIN budget-ai-caddy:ci caddy validate --config /etc/caddy/Caddyfile
 
-      - name: Revisar els scripts del servidor
-        run: shellcheck --severity=warning scripts/*.sh
+      - name: Revisar els scripts
+        run: shellcheck --severity=warning scripts/*.sh .github/*.sh
 
       # Que construeixin no vol dir que funcionin. El backend copiava dos jars
       # al mateix nom i es quedava el bo per ordre alfabètic.
