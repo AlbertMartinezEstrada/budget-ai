@@ -33,6 +33,10 @@ DB_PASSWORD=tu_contraseña
 # Clasificación automática (opcional: sin clave, la importación
 # funciona igual pero sin categorizar)
 GEMINI_API_KEY=tu_clave
+# Opcionales: el modelo de Gemini, si Google retira el que viene por defecto, y
+# cuánto se tiene que parecer un movimiento para salir en la búsqueda (0 a 1)
+# GEMINI_CHAT_MODEL=gemini-3.5-flash-lite
+# SEARCH_MIN_SIMILARITY=0.6
 
 # Autenticación (obligatorio: sin esto el backend no arranca)
 AUTH_USERNAME=tu_usuario

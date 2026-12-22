@@ -129,7 +129,7 @@ jobs:
     needs: backend-unit
     services:
       postgres:
-        image: postgres:17
+        image: pgvector/pgvector:pg17
         env:
           POSTGRES_USER: budget
           POSTGRES_PASSWORD: budget

@@ -9,6 +9,7 @@ import { hasReceiptsToChoose, receiptOptions } from '../../debtReceipts.js';
 import { debtDisplayName, debtOptionLabel, suggestedDebtCategory } from '../../debtLinks.js';
 import { setUpUnmarkedTransfers } from './UnmarkedTransfers.js';
 import { setUpPossibleRepeats } from './PossibleRepeats.js';
+import { setUpSemanticSearch } from './SemanticSearch.js';
 import { setUpSplitEditor } from './SplitEditor.js';
 import { setUpSharedExpenseEditor, setUpRepaymentPicker } from './SharedExpenseEditor.js';
 import { canShare, canRepay, repaymentCandidates, openSharedExpenseDebts } from '../../sharedExpense.js';
@@ -98,6 +99,8 @@ export async function initTransactions(container) {
                 </div>
             </div>
         </div>
+
+        <div id="semantic-search" class="card mb-4 p-6"></div>
 
         <div id="unmarked-transfers" class="card mb-4 p-4 hidden border-l-4 border-amber-400"></div>
         <div id="possible-repeats" class="card mb-4 p-4 hidden border-l-4 border-amber-400"></div>
@@ -282,6 +285,7 @@ export async function initTransactions(container) {
     // interpolades, que es trenca amb un nom com O'Brien.
     document.getElementById('transactions-body').addEventListener('click', handleRowAction);
 
+    setUpSemanticSearch(document.getElementById('semantic-search'));
     refreshUnmarkedTransfers = setUpUnmarkedTransfers(document.getElementById('unmarked-transfers'), {
         onJoined: async () => {
             await loadData();

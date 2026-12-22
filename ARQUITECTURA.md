@@ -228,6 +228,25 @@ resultado, y con eso redacta la respuesta.
 - Cada pregunta va sola, sin las anteriores. Viajan a Gemini la pregunta y lo que
   devuelvan las herramientas.
 
+## La búsqueda por significado
+
+`GET /gastos/cerca?text=cena con amigos` encuentra «Restaurante La Tasca» aunque
+no compartan ninguna palabra. De cada movimiento se guarda en `vector_store` un
+texto (concepto, empresa y descripción) con su embedding, 768 números que
+calcula Gemini; buscar es calcular el del texto y pedir a pgvector los más
+cercanos por coseno.
+
+- **Se indexa después de guardar y en segundo plano** (`TransactionIndexer`): si
+  Gemini falla, la importación ya está hecha. Al arrancar y cada hora se retoma
+  lo que falte, y así entraron también los movimientos que ya había.
+- **El texto guardado dice si está al día.** Si no coincide con el del
+  movimiento, se vuelve a calcular; no hay que apuntar qué se ha editado.
+- **`metadata.kind`** separa los movimientos (`transaction`) de los documentos.
+- El umbral mínimo (`SEARCH_MIN_SIMILARITY`, 0,6) depende del modelo. No está
+  ajustado con datos reales: si salen movimientos que no vienen a cuento, súbelo.
+- Viaja a Gemini el texto de todos los movimientos, no solo el de los importados
+  a partir de ahora.
+
 ## Presupuestos: coste de vida y caja
 
 ### Categorías en árbol

@@ -2,9 +2,11 @@ package com.budgetai.backend.integration;
 
 import org.junit.jupiter.api.Tag;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import org.testcontainers.utility.DockerImageName;
 import org.testcontainers.utility.MountableFile;
 
 /**
@@ -28,7 +30,9 @@ import org.testcontainers.utility.MountableFile;
 @SpringBootTest
 public abstract class AbstractIntegrationTest {
 
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17")
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(
+            // La de docker-compose: PostgreSQL 17 amb pgvector.
+            DockerImageName.parse("pgvector/pgvector:pg17").asCompatibleSubstituteFor("postgres"))
             .withDatabaseName("budget_test")
             .withUsername("test")
             .withPassword("test")
@@ -57,5 +61,14 @@ public abstract class AbstractIntegrationTest {
         registry.add("app.auth.password", () -> "test-password");
         registry.add("app.auth.jwt-secret", () -> "clau-de-proves-prou-llarga-per-a-hmac-sha256");
         registry.add("spring.ai.google.genai.api-key", () -> "");
+    }
+
+    /**
+     * Buida la base de dades, hi hagi deixat el que hi hagi deixat la classe
+     * d'abans: esborrar repositori per repositori falla si queda una fila que
+     * n'apunta una altra, i això depenia de l'ordre en què s'executaven.
+     */
+    static void emptyDatabase(JdbcTemplate jdbc) {
+        jdbc.execute("TRUNCATE categories, accounts, companies, transactions, vector_store CASCADE");
     }
 }

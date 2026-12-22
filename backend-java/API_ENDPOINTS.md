@@ -590,6 +590,14 @@ de quien lo envía en `deutors`). Son solo de entrada: no se devuelven.
   Una pregunta vacía o de más de 500 caracteres es un **400**. Sin clave o sin
   respuesta de Gemini, como `/ia/prova`.
 
+- `GET /gastos/cerca?text=cena con amigos` - Los 10 movimientos más parecidos por
+  significado, de más a menos
+  ```json
+  [{"similitud": 0.78, "moviment": {"id": 12, "empresa": "Restaurante La Tasca", "cost": 42.50}}]
+  ```
+  `moviment` es el movimiento entero, como en `GET /gastos`. Un texto vacío o de
+  más de 200 caracteres es un **400**. Sin clave, 503; si Gemini falla, 502.
+
 ---
 
 ## 🎨 **Frontend Integration Notes**

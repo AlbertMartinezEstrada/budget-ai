@@ -2,7 +2,9 @@ version: '3.8'
 
 services:
   db:
-    image: postgres:17
+    # PostgreSQL 17 amb l'extensió pgvector. És la mateixa versió que postgres:17:
+    # les dades que ja hi ha serveixen.
+    image: pgvector/pgvector:pg17
     container_name: budget_db
     restart: always
     environment:
@@ -35,6 +37,8 @@ services:
       - DB_USER=${DB_USER}
       - DB_PASSWORD=${DB_PASSWORD}
       - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - GEMINI_CHAT_MODEL=${GEMINI_CHAT_MODEL:-gemini-3.5-flash-lite}
+      - SEARCH_MIN_SIMILARITY=${SEARCH_MIN_SIMILARITY:-0.6}
       - AUTH_USERNAME=${AUTH_USERNAME}
       - AUTH_PASSWORD=${AUTH_PASSWORD}
       - AUTH_PASSWORD_HASH=${AUTH_PASSWORD_HASH:-}

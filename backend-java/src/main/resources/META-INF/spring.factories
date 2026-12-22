@@ -1,2 +1,2 @@
 org.springframework.boot.EnvironmentPostProcessor=\
-com.budgetai.backend.config.ChatModelWithoutKey
+com.budgetai.backend.config.ModelsWithoutKey

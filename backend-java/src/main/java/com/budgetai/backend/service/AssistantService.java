@@ -18,7 +18,7 @@ import java.util.Optional;
  * tornen les eines (ExpenseTools), que només llegeixen.
  *
  * Rep el model amb un ObjectProvider i no directament: sense clau de Gemini
- * no n'hi ha cap (ChatModelWithoutKey l'apaga), i el backend ha d'arrencar
+ * no n'hi ha cap (ModelsWithoutKey l'apaga), i el backend ha d'arrencar
  * igual. Llavors no es crida res i es torna buit.
  */
 @Service

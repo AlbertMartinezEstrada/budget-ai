@@ -62,6 +62,12 @@ class MigrationsIntegrationTest {
                 FROM pg_constraint WHERE connamespace = 'public'::regnamespace ORDER BY 1""");
         SCHEMA_DESCRIPTION.put("índexs", """
                 SELECT indexdef FROM pg_indexes WHERE schemaname = 'public' ORDER BY 1""");
+        // A information_schema, un vector no diu de quantes dimensions és.
+        SCHEMA_DESCRIPTION.put("vectors", """
+                SELECT attrelid::regclass || '.' || attname || ' ' || format_type(atttypid, atttypmod)
+                FROM pg_attribute JOIN pg_type ON pg_type.oid = atttypid JOIN pg_class ON pg_class.oid = attrelid
+                WHERE typname = 'vector' AND relkind = 'r' ORDER BY 1""");
+        SCHEMA_DESCRIPTION.put("extensions", "SELECT extname FROM pg_extension ORDER BY 1");
         SCHEMA_DESCRIPTION.put("categories", """
                 SELECT coalesce(parent.nom, '') || ' / ' || category.nom || ' / ' || coalesce(category.tipus_cost, '')
                 FROM categories category LEFT JOIN categories parent ON parent.id = category.parent_id ORDER BY 1""");

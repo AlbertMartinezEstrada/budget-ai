@@ -683,6 +683,43 @@ async function checkAssistant() {
 }
 await checkAssistant();
 
+/** La cerca per significat, amb la resposta posada a mà pel mateix motiu que la de l'assistent. */
+async function checkSemanticSearch() {
+    currentStep = 'cerca per significat';
+    await openView('transactions', 'light');
+    const searched = [];
+    await page.route(url => url.pathname.endsWith('/gastos/cerca'), async (route) => {
+        const text = new URL(route.request().url()).searchParams.get('text');
+        searched.push(text);
+        await route.fulfill({
+            json: text === 'res' ? [] : [{ similitud: 0.8, moviment: {
+                id: 1, data: '2026-09-03', type: 'EXPENSE', cost: 42.5, empresa: 'La <i>Tasca</i>', categoria: 'Bars i restaurants'
+            } }],
+            headers: { 'Access-Control-Allow-Origin': FRONTEND_URL, 'Access-Control-Allow-Credentials': 'true' }
+        });
+    });
+    const results = page.locator('#semantic-search-results');
+    await page.fill('#semantic-search-text', 'sopar & amics');
+    await page.keyboard.press('Enter');
+    await results.locator('li').waitFor({ timeout: 5000 }).catch(() => fail('la cerca no ensenya res'));
+    if (!/La <i>Tasca<\/i>/.test(await results.textContent())) fail('el nom de l\'empresa s\'interpreta com a HTML');
+    if (searched[0] !== 'sopar & amics') fail(`a la cerca li arriba «${searched[0]}»`);
+    for (const theme of ['light', 'dark']) {
+        await setTheme(theme);
+        for (const problem of await page.evaluate(lowContrastTexts)) fail(`poc contrast (${theme}): ${problem}`);
+        await page.screenshot({ path: path.join(RESULTS_DIR, `transactions-${theme}-cerca.png`) });
+    }
+    await setTheme('light');
+    await page.fill('#semantic-search-text', 'res');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => document.querySelector('#semantic-search-results p'), null, { timeout: 5000 })
+        .catch(() => fail('sense resultats, la cerca no ho diu'));
+    await page.fill('#semantic-search-text', '');
+    if ((await results.textContent()).trim()) fail('en buidar la cerca, els resultats es queden');
+    await page.unrouteAll({ behavior: 'wait' });
+}
+await checkSemanticSearch();
+
 // ---- Totes les vistes, en clar i en fosc ----
 for (const theme of ['light', 'dark']) {
     for (const entry of VIEWS) await checkView(entry, theme);

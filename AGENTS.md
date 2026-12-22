@@ -382,7 +382,7 @@ clasificación entera. La respuesta llega con Spring AI como una lista del recor
 se puede aplicar por error. Si la confianza en la categoría es baja (< 0,6), la
 revisión pide comprobarla (`categoria_dubtosa`, que no se guarda). Sin `GEMINI_API_KEY` la importación funciona igual, sin
 clasificar, y el resto del backend también: sin clave, Spring AI se queda sin
-modelo de chat (`config/ChatModelWithoutKey`) y el asistente dice que no está
+modelo de chat (`config/ModelsWithoutKey`) y el asistente dice que no está
 configurado.
 
 ### 11. Un préstamo no es ni ingreso ni gasto, y cada euro cuenta una vez

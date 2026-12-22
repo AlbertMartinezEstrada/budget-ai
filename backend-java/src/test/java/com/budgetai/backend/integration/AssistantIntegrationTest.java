@@ -80,6 +80,18 @@ class AssistantIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    @DisplayName("La cerca per significat sense clau és un 503 que diu què falta, i sense sessió un 401")
+    void searchWithoutKeyOrSession() throws Exception {
+        mockMvc.perform(get("/gastos/cerca").param("text", "sopar")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/gastos/cerca").param("text", "sopar").cookie(logIn()).header("Accept-Language", "es"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.message", containsString("GEMINI_API_KEY")));
+        mockMvc.perform(get("/gastos/cerca").cookie(logIn()).header("Accept-Language", "es"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Escribe qué quieres buscar."));
+    }
+
+    @Test
     @DisplayName("POST /asistente sense pregunta és un 400 en l'idioma de la pantalla")
     void emptyQuestionIsABadRequest() throws Exception {
         mockMvc.perform(post("/asistente").cookie(logIn()).header("Accept-Language", "es")

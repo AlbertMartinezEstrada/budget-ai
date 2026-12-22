@@ -50,6 +50,10 @@ dependencies {
     // de xat (ChatClient).
     implementation platform('org.springframework.ai:spring-ai-bom:2.0.4')
     implementation 'org.springframework.ai:spring-ai-starter-model-google-genai'
+    // Els embeddings de Gemini i on es desen: la taula vector_store, amb
+    // l'extensió pgvector. És la cerca de moviments per significat.
+    implementation 'org.springframework.ai:spring-ai-starter-model-google-genai-embedding'
+    implementation 'org.springframework.ai:spring-ai-starter-vector-store-pgvector'
     // Guava arriba de rebot, pel client de Google GenAI, i en una versió amb
     // vulnerabilitats conegudes (fins a la 33.7.1). Cap BOM dels que fem servir
     // no la fixa: s'apuja aquí. Quan el client en porti una de bona, sobra.

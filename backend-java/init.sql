@@ -343,6 +343,24 @@ FROM (VALUES
 ) AS sub(nom, bloc, natura)
 ON CONFLICT (nom) DO NOTHING;
 
+-- La cerca per significat (Spring AI, PgVectorStore). Cada fila és un text amb
+-- el seu embedding: un moviment (metadata.kind = transaction) o un tros d'un
+-- document (kind = document). Les dimensions són les de
+-- spring.ai.google.genai.embedding.text.dimensions, i no hi ha cap entitat: hi
+-- escriu Spring AI.
+CREATE EXTENSION IF NOT EXISTS vector;
+CREATE EXTENSION IF NOT EXISTS hstore;
+
+CREATE TABLE IF NOT EXISTS vector_store (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    content TEXT,
+    metadata JSON,
+    embedding vector(768)
+);
+
+CREATE INDEX IF NOT EXISTS vector_store_embedding_idx
+    ON vector_store USING hnsw (embedding vector_cosine_ops);
+
 -- Inserció d'un compte principal per defecte
 INSERT INTO accounts (nom, tipus, saldo_actual, color) VALUES
 ('Compte Principal', 'CORRIENTE', 0.00, '#4CAF50')

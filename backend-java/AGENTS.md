@@ -90,13 +90,20 @@ return Map.of("error", Messages.forUser(exception));                      // un 
 
 **Sin `GEMINI_API_KEY` el backend arranca igual.** La autoconfiguración de
 Spring AI para Google GenAI se activa sola y, sin clave, lanza una excepción
-que impide arrancar todo. `config/ChatModelWithoutKey` (un
+que impide arrancar todo. `config/ModelsWithoutKey` (un
 `EnvironmentPostProcessor` en `META-INF/spring.factories`) pone
 `spring.ai.model.chat=none` cuando no hay clave ni Vertex AI, y quien use el
 modelo lo recibe con `ObjectProvider<ChatModel>` y responde que no está
-configurado si no hay. Al añadir otro modelo de Spring AI (los embeddings de la
-semana 4, por ejemplo), comprueba que sin clave sigue arrancando: tiene su
-propio `spring.ai.model.*`.
+configurado si no hay (`controller/AiResponses`: 503 sin clave, 502 si Gemini
+falla). Lo mismo con los embeddings y su `VectorStore`. Al añadir otro modelo de
+Spring AI, comprueba que sin clave sigue arrancando: tiene su propio
+`spring.ai.model.*`.
+
+**La base de datos necesita pgvector.** La imagen es `pgvector/pgvector:pg17` en
+los dos docker-compose, en Testcontainers y en el CI: es PostgreSQL 17 con la
+extensión, así que el volumen de `postgres:17` sirve. La tabla `vector_store` no
+tiene entidad: la escribe Spring AI y la lee `TransactionSearchService`. Si
+cambias las dimensiones del embedding, cambia también la columna.
 
 **Cada llamada a Gemini tiene un límite de 120 segundos y tres intentos.** El
 cliente que crea Spring AI no tiene límite de tiempo, así que lo crea

@@ -752,6 +752,11 @@ export async function getPossibleRepeats() {
 }
 
 // ============ ASSISTENT ============
+/** Els moviments que més s'assemblen al text: [{similitud, moviment}], del més al menys. */
+export async function searchTransactions(text) {
+    return handleResponse(await apiFetch(`/gastos/cerca?${new URLSearchParams({ text })}`));
+}
+
 /** La resposta de l'assistent a una pregunta sobre les despeses, en l'idioma de la pantalla. */
 export async function askAssistant(question) {
     const response = await apiFetch('/asistente', {

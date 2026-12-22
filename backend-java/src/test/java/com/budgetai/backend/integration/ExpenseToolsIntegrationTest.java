@@ -8,7 +8,6 @@ import com.budgetai.backend.model.Transaction;
 import com.budgetai.backend.model.TransactionPart;
 import com.budgetai.backend.repository.AccountRepository;
 import com.budgetai.backend.repository.CategoryRepository;
-import com.budgetai.backend.repository.TransactionRepository;
 import com.budgetai.backend.service.ExpenseTools;
 import com.budgetai.backend.service.ExpenseTools.CategoryAmount;
 import com.budgetai.backend.service.ExpenseTools.LatestTransaction;
@@ -16,6 +15,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -35,18 +35,16 @@ class ExpenseToolsIntegrationTest extends AbstractIntegrationTest {
     @Autowired private ExpenseTools expenseTools;
     @Autowired private AnalyticsController analyticsController;
     @Autowired private TransactionController transactionController;
-    @Autowired private TransactionRepository transactionRepository;
     @Autowired private AccountRepository accountRepository;
     @Autowired private CategoryRepository categoryRepository;
+    @Autowired private JdbcTemplate jdbc;
 
     private Long groceriesId;
     private Long restaurantsId;
 
     @BeforeEach
     void setUp() {
-        transactionRepository.deleteAll();
-        accountRepository.deleteAll();
-        categoryRepository.deleteAll();
+        emptyDatabase(jdbc);
 
         categoryRepository.save(new Category("Altres"));
         groceriesId = categoryRepository.save(new Category("Supermercat")).getId();

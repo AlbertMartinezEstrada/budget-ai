@@ -263,7 +263,16 @@ dolent digui què s'esperava (el model ho llegeix i ho corregeix) i que no es
 puguin demanar més de 20 moviments. Amb la base de dades, que els imports siguin
 els de `/analytics/category-breakdown`, també amb un moviment dividit.
 
-### `AssistantServiceTest` i `ChatModelWithoutKeyTest`
+### `TransactionSearchIntegrationTest`
+
+La cerca per significat contra pgvector, amb un model d'embeddings fals
+(`FakeEmbeddingModel`) on cada paraula coneguda té un tema: «sopar» i
+«restaurant» cauen al mateix lloc. Que trobi pel tema i no per la paraula, que
+els moviments importats s'indexin sols, que els que ja hi eren s'indexin un sol
+cop, i que editar-ne o esborrar-ne un no deixi l'índex antic. El que troba el
+model de debò no es pot provar sense clau.
+
+### `AssistantServiceTest` i `ModelsWithoutKeyTest`
 
 L'assistent de Spring AI, amb un `ChatModel` fals: el CI no crida Google ni
 necessita cap clau. El circuit sencer d'una eina (el model la demana, s'executa
