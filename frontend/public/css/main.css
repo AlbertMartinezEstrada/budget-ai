@@ -1,29 +1,47 @@
+/*
+ * Els colors dels dos temes. Un component nou fa servir aquestes variables,
+ * mai un color fix: així surt bé en clar i en fosc sense fer res més.
+ */
 :root {
-    /* Colors Principals */
-    --primary-color: #4f46e5; /* Indigo 600 */
-    --primary-hover: #4338ca; /* Indigo 700 */
-    --secondary-color: #10b981; /* Emerald 500 */
+    color-scheme: light;
+
+    /* El color de la marca. És el mateix que --color-primary de
+       src/tailwind.css: abans n'hi havia dos, un blau a les vistes i un indi
+       als components, i els botons d'una mateixa pantalla no lligaven. */
+    --primary-color: #1152d4;
+    --primary-hover: #0e43ae;
+    --accent-text: #1152d4;   /* La marca com a text o icona sobre el fons del tema */
+    --accent-soft: #e8effc;   /* L'enllaç obert, una zona on es pot deixar un fitxer */
 
     /* Colors de Fons */
-    --bg-body: #f3f4f6; /* Gray 100 */
+    --bg-body: #f7f9fb;
     --bg-surface: #ffffff;
-    --bg-sidebar: #1f2937; /* Gray 800 */
-    --bg-content: #f9fafb;   /* Gray 50: on es pinten les vistes */
+    --bg-sidebar: #ffffff;
+    --bg-content: #f7f9fb;   /* On es pinten les vistes */
     --bg-input: #ffffff;
-    --bg-subtle: #f9fafb;    /* Capçaleres de taula, zones dins d'una targeta */
-    --bg-muted: #f3f4f6;     /* Files d'agrupació */
+    --bg-subtle: #f8fafc;    /* Capçaleres de taula, zones dins d'una targeta */
+    --bg-muted: #f1f5f9;     /* Files d'agrupació */
+    --bg-hover: #f1f5f9;     /* El que hi ha sota el ratolí */
 
     /* Colors de Text */
-    --text-main: #111827; /* Gray 900 */
-    --text-secondary: #6b7280; /* Gray 500 */
-    --text-inverse: #f9fafb; /* Gray 50 */
+    --text-main: #0f172a;      /* Slate 900 */
+    --text-secondary: #5b687c; /* Es llegeix també sobre --bg-content */
+
+    /* Colors amb significat, com a icona sobre el seu fons suau */
+    --tone-income: #047857;
+    --tone-income-soft: #d1fae5;
+    --tone-expense: #dc2626;
+    --tone-expense-soft: #fee2e2;
+    --tone-savings: #0f766e;
+    --tone-savings-soft: #ccfbf1;
 
     /* Bordes i Ombres. Les mides porten --app- davant: Tailwind 4 fa servir
        --radius-lg, --shadow-sm… per a les seves classes, i amb el mateix nom
        aquestes les trepitjaven (rounded-lg sortia amb 1rem i no amb 0.5rem). */
-    --border-color: #e5e7eb; /* Gray 200 */
-    --app-shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-    --app-shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+    --border-color: #e2e8f0; /* Slate 200 */
+    --border-input: #cbd5e1; /* Slate 300: un camp s'ha de distingir d'una targeta */
+    --app-shadow-sm: 0 1px 2px 0 rgba(15, 23, 42, 0.05);
+    --app-shadow-md: 0 8px 24px -6px rgba(15, 23, 42, 0.14);
 
     /* Espaiat */
     --app-spacing-xs: 0.5rem;
@@ -31,8 +49,8 @@
     --app-spacing-md: 1.5rem;
     --app-spacing-lg: 2rem;
 
-    /* Radi */
-    --app-radius-md: 0.5rem;
+    /* Radi: el dels botons i camps (rounded-xl) i el de les targetes (rounded-2xl). */
+    --app-radius-md: 0.75rem;
     --app-radius-lg: 1rem;
 }
 
@@ -43,21 +61,32 @@ html.dark {
        desplaçament, fletxes dels números) també en fosc. */
     color-scheme: dark;
 
+    --accent-text: #8fb1f8;
+    --accent-soft: #1f3157;
+
     --bg-body: #0f172a;      /* Slate 900 */
     --bg-surface: #1e293b;   /* Slate 800 */
-    --bg-sidebar: #020617;   /* Slate 950 */
+    --bg-sidebar: #131d31;   /* Entre el fons i les targetes */
     --bg-content: #0f172a;
     --bg-input: #0f172a;     /* Més fosc que la targeta: el camp es distingeix */
     --bg-subtle: #172235;
     --bg-muted: #334155;     /* Slate 700 */
+    --bg-hover: #2a374c;
 
     --text-main: #f1f5f9;    /* Slate 100 */
-    --text-secondary: #94a3b8; /* Slate 400 */
-    --text-inverse: #0f172a;
+    --text-secondary: #a3b1c6;
+
+    --tone-income: #34d399;
+    --tone-income-soft: rgba(16, 185, 129, 0.18);
+    --tone-expense: #f87171;
+    --tone-expense-soft: rgba(239, 68, 68, 0.18);
+    --tone-savings: #5eead4;
+    --tone-savings-soft: rgba(20, 184, 166, 0.18);
 
     --border-color: #334155;  /* Slate 700 */
-    --app-shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
-    --app-shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.5);
+    --border-input: #475569;  /* Slate 600 */
+    --app-shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.3);
+    --app-shadow-md: 0 8px 24px -6px rgba(0, 0, 0, 0.6);
 }
 
 * {
@@ -88,4 +117,18 @@ a {
 
 button {
     font-family: inherit;
+}
+
+/* On és el focus en anar amb el teclat. Abans depenia de cada botó, i en
+   molts no es veia. */
+:where(a, button, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--accent-text);
+    outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, ::before, ::after {
+        transition: none !important;
+        animation: none !important;
+    }
 }

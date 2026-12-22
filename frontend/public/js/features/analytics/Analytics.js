@@ -29,11 +29,7 @@ export async function initAnalytics(container, tab = '') {
     const active = TABS.find(candidate => candidate.id === tab) || TABS[0];
 
     container.innerHTML = `
-        <div class="page-header mb-4">
-            <h2 class="text-2xl font-bold text-slate-800 dark:text-slate-100">${t('nav.analytics')}</h2>
-            <p class="text-sm text-slate-500 dark:text-slate-400">${escapeHtml(t(active.description))}</p>
-        </div>
-        <nav class="flex gap-1 border-b border-slate-200 dark:border-slate-700 mb-6" role="tablist">
+        <nav class="flex gap-1 border-b border-slate-200 dark:border-slate-700 mb-4" role="tablist">
             ${TABS.map(candidate => `
                 <a href="${candidate.hash}" role="tab" data-tab="${candidate.id}"
                    aria-selected="${candidate === active}"
@@ -43,6 +39,9 @@ export async function initAnalytics(container, tab = '') {
                     ${escapeHtml(t(candidate.label))}
                 </a>`).join('')}
         </nav>
+        <div class="page-header">
+            <p class="page-subtitle">${escapeHtml(t(active.description))}</p>
+        </div>
         <div id="analytics-tab"></div>
     `;
 

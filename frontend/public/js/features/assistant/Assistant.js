@@ -9,9 +9,8 @@ const EXAMPLES = ['assistant.example-category', 'assistant.example-most', 'assis
 /** Preguntes sobre les despeses, categories proposades i preguntes sobre els documents pujats. */
 export async function initAssistant(container) {
     container.innerHTML = `
-        <div class="page-header mb-6">
-            <h2 class="text-2xl font-bold text-slate-800 dark:text-slate-100">${t('nav.assistant')}</h2>
-            <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">${t('assistant.intro')}</p>
+        <div class="page-header">
+            <p class="page-subtitle">${t('assistant.intro')}</p>
         </div>
         <div class="card mb-6">
             <div class="card-body">

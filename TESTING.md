@@ -524,9 +524,18 @@ trepitjaria un `hidden` de la vista; que les seves traduccions vagin amb
 `:where(html.dark)` i no trepitgin una variant `dark:` de la vista; i que els
 camps i les taules agafin els colors de les variables del tema, no un blanc
 fix. Abans, els camps eren blancs amb el text clar del tema i no es veia què
-s'escrivia. També, que la barra lateral (fosca en tots dos temes) no faci servir
-colors de text per a fons clar: en clar, els enllaços i el logotip no arribaven
-a 2.5:1.
+s'escrivia. També, que la barra lateral faci servir les variables del tema i no
+colors fixos, i que les parelles de text i fons del menú, la capçalera i les
+vistes arribin a 4.5:1 en tots dos temes.
+
+### `frontend/test/theme.test.js`
+
+El tema i la navegació: que «Sistema» segueixi el sistema i els altres dos no;
+que `themeBoot.js` vagi abans dels CSS i llegeixi la mateixa clau que
+`theme.js`; que el color d'una sèrie porti els dos temes; i que cada vista surti
+una vegada al menú, amb l'adreça que toca, i la barra de baix del mòbil només
+porti a vistes que hi són. El botó del tema, que es desi i que els gràfics es
+tornin a pintar ho mira la prova de navegador.
 
 ### `frontend/test/lightContrast.test.js`
 

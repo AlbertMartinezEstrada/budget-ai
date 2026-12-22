@@ -3,7 +3,7 @@ import { t, formatNumber, formatPercent, formatDate } from '../../i18n.js';
 import { latestRequest } from '../../latestRequest.js';
 import {
     PERIOD_KINDS, periodOptions, periodRange, rangeLabel, SUMMARY_METRICS, changeOf, formatChange,
-    structureShares, STRUCTURE_SERIES, EVOLUTION_SERIES, chartTheme, unclassifiedIsHigh, barWidths,
+    structureShares, STRUCTURE_SERIES, EVOLUTION_SERIES, chartTheme, seriesColor, unclassifiedIsHigh, barWidths,
     trimEmptyLeading, axisMonth, structureAxisMax
 } from '../../generalAnalysis.js';
 
@@ -22,7 +22,7 @@ import {
 /** Els gràfics vius, per destruir-los abans de pintar-ne de nous. */
 let charts = [];
 
-const card = 'bg-white dark:bg-slate-800 rounded-3xl p-4 shadow-xs border border-slate-200 dark:border-slate-700';
+const card = 'bg-white dark:bg-slate-800 rounded-2xl p-4 shadow-xs border border-slate-200 dark:border-slate-700';
 const TONE_CLASSES = {
     good: 'text-emerald-700 dark:text-emerald-300',
     bad: 'text-red-700 dark:text-red-300',
@@ -34,13 +34,13 @@ export async function initGeneral(container) {
         <div class="flex flex-wrap items-end gap-3 mb-4">
             <div>
                 <label class="block text-xs text-slate-500 dark:text-slate-400 mb-1" for="general-kind">${t('general.period')}</label>
-                <select id="general-kind" class="pl-3 pr-10 py-2 border rounded-2xl">
+                <select id="general-kind" class="form-control w-auto">
                     ${PERIOD_KINDS.map(kind => `<option value="${kind.id}">${t(kind.label)}</option>`).join('')}
                 </select>
             </div>
             <div id="general-value-wrapper">
                 <label class="block text-xs text-slate-500 dark:text-slate-400 mb-1" for="general-value">&nbsp;</label>
-                <select id="general-value" class="pl-3 pr-10 py-2 border rounded-2xl"></select>
+                <select id="general-value" class="form-control w-auto"></select>
             </div>
             <p class="text-sm text-slate-500 dark:text-slate-400 flex-1 min-w-0" id="general-range"></p>
         </div>
@@ -76,7 +76,7 @@ export async function initGeneral(container) {
             render(content, result);
         } catch (error) {
             if (!isLatest()) return;
-            content.innerHTML = `<div class="p-3 rounded-2xl text-sm bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300">
+            content.innerHTML = `<div class="p-3 rounded-xl text-sm bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300">
                 ${escapeHtml(t('general.load-failed', { message: error.message }))}</div>`;
         }
     };
@@ -84,6 +84,13 @@ export async function initGeneral(container) {
     kindSelect.addEventListener('change', () => { fillValues(); load(); });
     valueSelect.addEventListener('change', load);
     content.addEventListener('click', event => toggleCategory(event, content));
+
+    // Chart.js pinta els colors en un canvas: en canviar de tema s'ha de tornar
+    // a pintar. Quan la vista ja no hi és, el listener es treu sol.
+    document.addEventListener('themeChanged', function repaint() {
+        if (content.isConnected) load();
+        else document.removeEventListener('themeChanged', repaint);
+    });
 
     fillValues();
     await load();
@@ -169,7 +176,7 @@ function unclassifiedNotice(unclassified) {
     if (!unclassifiedIsHigh(unclassified)) {
         return `<p class="text-xs text-slate-500 dark:text-slate-400" id="unclassified-notice">${escapeHtml(text)}</p>`;
     }
-    return `<div class="p-3 rounded-2xl text-sm bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300" id="unclassified-notice">
+    return `<div class="p-3 rounded-xl text-sm bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300" id="unclassified-notice">
         ${escapeHtml(text)} ${t('general.unclassified-high')}
         <a href="#transactions" class="underline">${t('general.unclassified-link')}</a>.
     </div>`;
@@ -358,7 +365,7 @@ function categoryList(nodes, depth) {
                         </span>
                     </div>
                     <div class="h-2 bg-slate-100 dark:bg-slate-700 rounded-full mt-1">
-                        <div class="h-full rounded-full" style="width: ${widths[index]}%; background-color: ${chartTheme(document.documentElement.classList.contains('dark')).series[0]}"></div>
+                        <div class="h-full rounded-full" style="width: ${widths[index]}%; background-color: ${seriesColor(0)}"></div>
                     </div>
                 </button>
                 <div class="hidden" data-cat-children="${key}">
@@ -414,7 +421,7 @@ function movementList(movements) {
 function merchantCard(title, merchants, key) {
     const list = merchants || [];
     const widths = barWidths(list, key);
-    const color = chartTheme(document.documentElement.classList.contains('dark')).series[0];
+    const color = seriesColor(0);
     return `
         <div class="${card}" data-merchants="${key}">
             <h3 class="text-lg font-semibold mb-3">${escapeHtml(title)}</h3>

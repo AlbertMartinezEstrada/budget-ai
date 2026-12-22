@@ -1,6 +1,6 @@
 // Main Application Entry Point
 import { initDashboard } from './features/dashboard/Dashboard.js';
-import { loadAppState, getCurrentUser, logout, onUnauthorized } from './api.js';
+import { loadAppState, getCurrentUser, logout, onUnauthorized, setTheme, updateSettings } from './api.js';
 import { showLogin } from './features/auth/Login.js';
 import { initTransactions } from './features/transactions/TransactionList.js';
 import { initUpload } from './features/upload/FileUploader.js';
@@ -15,6 +15,7 @@ import { initAnalytics } from './features/analytics/Analytics.js';
 import { initAssistant } from './features/assistant/Assistant.js';
 import { initSettings } from './features/settings/Settings.js';
 import { setUpMobileMenu } from './mobileMenu.js';
+import { setUpTheme } from './theme.js';
 import { t, useLanguage, preferredLanguage, translatePage, REFERENCE_LANGUAGE } from './i18n.js';
 
 const VIEWS = [
@@ -65,11 +66,16 @@ async function startApp() {
 
     /** @param sub el que va després de la vista a l'adreça: #analytics/presupuesto */
     function navigate(view, sub = '') {
-        // L'enllaç de la vista oberta, marcat. Els colors són a layout.css: la
-        // barra és fosca en tots dos temes.
-        document.querySelectorAll('.sidebar .nav-link').forEach(link => {
+        // L'enllaç de la vista oberta, marcat a la barra lateral i a la de baix
+        // del mòbil. Si a la de baix no hi és, es marca «Més»: és al menú.
+        const bottomLinks = [...document.querySelectorAll('.bottom-nav [data-view]')];
+        [...document.querySelectorAll('.sidebar .nav-link'), ...bottomLinks].forEach(link => {
             link.classList.toggle('active', link.dataset.view === view);
+            if (link.dataset.view === view) link.setAttribute('aria-current', 'page');
+            else link.removeAttribute('aria-current');
         });
+        document.getElementById('menu-open')
+            .classList.toggle('active', !bottomLinks.some(link => link.dataset.view === view));
 
         // El títol de la capçalera i de la pestanya, el de la vista oberta.
         // Abans deia sempre «Resum Financer», també a Transaccions o a Anàlisi.
@@ -131,6 +137,7 @@ async function startApp() {
     if (!listenersAttached) {
         listenersAttached = true;
         setUpMobileMenu();
+        setUpTheme(saveTheme);
 
         // Delegació a tot el document: abans només s'enganxaven els listeners
         // als enllaços que existien en carregar la pàgina, així que qualsevol
@@ -138,7 +145,8 @@ async function startApp() {
         // no feia res en clicar-lo.
         document.addEventListener('click', (event) => {
             const trigger = event.target.closest('[data-view]');
-            if (trigger) {
+            // Amb Ctrl, Cmd o Majúscules, l'enllaç s'obre en una altra pestanya.
+            if (trigger && !(trigger.href && (event.ctrlKey || event.metaKey || event.shiftKey))) {
                 event.preventDefault();
                 const view = trigger.dataset.view;
                 if (!VIEWS.includes(view)) return;
@@ -190,6 +198,16 @@ async function loadStartupLanguage() {
     translatePage();
 }
 
+/** El tema triat amb el botó de la capçalera: es veu a l'instant i es desa als ajustos. */
+async function saveTheme(theme) {
+    setTheme(theme);
+    try {
+        await updateSettings({ theme });
+    } catch (error) {
+        console.error('No s\'ha pogut desar el tema:', error);
+    }
+}
+
 async function handleLogout() {
     try {
         await logout();
@@ -217,8 +235,7 @@ function currentSubview() {
 }
 
 /**
- * El nom de la vista tal com surt al menú (o al botó d'importar, que no hi és):
- * així la capçalera sempre diu el mateix que l'enllaç que s'ha clicat.
+ * El nom de la vista tal com surt al menú: així la capçalera sempre diu el mateix que l'enllaç que s'ha clicat.
  */
 function viewTitle(view) {
     const link = [...document.querySelectorAll('.nav-link[data-view]')].find(candidate => candidate.dataset.view === view);

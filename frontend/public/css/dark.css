@@ -49,7 +49,7 @@
     html.dark :where(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]), select, textarea) {
         background-color: var(--bg-input);
         color: var(--text-main);
-        border-color: #475569; /* Slate 600: el camp es veu sense ser una línia blanca */
+        border-color: var(--border-input);
     }
 
     html.dark ::placeholder {
@@ -75,6 +75,10 @@
     :where(html.dark) .hover\:bg-gray-100:hover { background-color: #334155; }
     :where(html.dark) .hover\:bg-red-50:hover { background-color: rgba(239, 68, 68, 0.15); }
 
+    /* Les barres de progrés: el blau de la marca quasi no es veia sobre fosc.
+       Els botons no hi entren, són .btn-primary i porten text blanc. */
+    :where(html.dark) .bg-primary { background-color: #5b8def; }
+
     /* Les pastilles i avisos de color: el to clar, translúcid sobre el fons fosc. */
     :where(html.dark) .bg-amber-100 { background-color: rgba(245, 158, 11, 0.2); }
     :where(html.dark) .bg-blue-100 { background-color: rgba(59, 130, 246, 0.2); }
@@ -99,7 +103,7 @@
     :where(html.dark) .text-slate-500 { color: #94a3b8; }   /* Slate 400 */
 
     /* Els colors amb significat, en el to que es llegeix sobre fosc. */
-    :where(html.dark) .text-primary { color: #7ca3f5; }
+    :where(html.dark) .text-primary { color: var(--accent-text); }
     :where(html.dark) .text-blue-600 { color: #60a5fa; }
     :where(html.dark) .text-blue-700 { color: #93c5fd; }
     :where(html.dark) .text-indigo-700 { color: #a5b4fc; }
@@ -118,15 +122,12 @@
 
     /* ============ LÍNIES I COMPONENTS ============ */
 
-    :where(html.dark) .upload-area:hover,
-    :where(html.dark) .upload-area.drag-over { background-color: #1e2a4a; }
     :where(html.dark) .border-slate-200 { border-color: var(--border-color); }
     :where(html.dark) .divide-slate-100 > :not(:last-child),
     :where(html.dark) .divide-slate-200 > :not(:last-child) { border-color: var(--border-color); }
 
-    :where(html.dark) .badge-primary { background-color: rgba(99, 102, 241, 0.2); color: #c7d2fe; }
     :where(html.dark) .badge-secondary { background-color: #334155; color: #e2e8f0; }
 
-    /* La barra lateral no hi és: és fosca en tots dos temes i ja porta els seus
-       colors a layout.css. */
+    /* La barra lateral, la capçalera i la barra de baix no hi són: fan servir
+       les variables de main.css, que ja canvien amb el tema. */
 }

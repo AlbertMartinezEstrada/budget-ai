@@ -32,7 +32,7 @@ export async function initUpload(container) {
         <div class="card mb-4">
             <div class="card-header">
                 <h3 class="card-title">${t('upload.title')}</h3>
-                <span class="material-symbols-outlined" style="font-size: 1.5rem; color: var(--primary-color);">cloud_upload</span>
+                <span class="material-symbols-outlined" style="font-size: 1.5rem; color: var(--accent-text);">cloud_upload</span>
             </div>
             <div class="upload-area" id="drop-zone">
                 <input type="file" id="file-input" accept=".csv" class="file-input">

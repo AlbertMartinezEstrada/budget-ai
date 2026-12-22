@@ -205,3 +205,12 @@ export function structureAxisMax(rows) {
         .map(row => Object.values(row.shares).reduce((sum, value) => sum + value, 0)));
     return largest <= 100.5 ? 100 : undefined;
 }
+
+/**
+ * El color d'una sèrie per a un style="…", amb els dos temes a dins: en canviar
+ * de tema es corregeix sol, sense tornar a pintar la vista (i sense perdre el
+ * que s'hi havia triat). Els gràfics de Chart.js no poden: es tornen a pintar.
+ */
+export function seriesColor(index) {
+    return `light-dark(${chartTheme(false).series[index]}, ${chartTheme(true).series[index]})`;
+}

@@ -13,47 +13,39 @@ import { t, formatDate, formatPercent } from '../../i18n.js';
 export async function initDashboard(container) {
     container.innerHTML = `
         <div class="dashboard-grid">
-            <div class="card">
-                <div class="card-header">
-                    <h3 class="card-title">${t('dashboard.income')}</h3>
-                    <span class="material-symbols-outlined" style="font-size: 1.5rem; color: var(--secondary-color);">arrow_circle_down</span>
-                </div>
+            <div class="card stat-card">
+                <span class="stat-icon stat-icon-income material-symbols-outlined" aria-hidden="true">arrow_downward</span>
+                <h3 class="card-title">${t('dashboard.income')}</h3>
                 <div class="stat-value text-success" id="total-ingressos">${formatCurrency(0)}</div>
                 <div class="stat-label">${t('dashboard.income-hint')}</div>
             </div>
-            <div class="card">
-                <div class="card-header">
-                    <h3 class="card-title">${t('dashboard.expenses')}</h3>
-                    <span class="material-symbols-outlined" style="font-size: 1.5rem; color: #ef4444;">arrow_circle_up</span>
-                </div>
+            <div class="card stat-card">
+                <span class="stat-icon stat-icon-expense material-symbols-outlined" aria-hidden="true">arrow_upward</span>
+                <h3 class="card-title">${t('dashboard.expenses')}</h3>
                 <div class="stat-value text-error" id="total-despeses">${formatCurrency(0)}</div>
                 <div class="stat-label">${t('dashboard.expenses-hint')}</div>
             </div>
-            <div class="card">
-                <div class="card-header">
-                    <h3 class="card-title">${t('dashboard.saved')}</h3>
-                    <span class="material-symbols-outlined" style="font-size: 1.5rem; color: #0d9488;">savings</span>
-                </div>
+            <div class="card stat-card">
+                <span class="stat-icon stat-icon-savings material-symbols-outlined" aria-hidden="true">savings</span>
+                <h3 class="card-title">${t('dashboard.saved')}</h3>
                 <div class="stat-value text-teal-700 dark:text-teal-400" id="total-estalviat">${formatCurrency(0)}</div>
                 <div class="stat-label" id="taxa-estalvi">${t('dashboard.saved-hint')}</div>
             </div>
-            <div class="card">
-                <div class="card-header">
-                    <h3 class="card-title">${t('dashboard.unassigned')}</h3>
-                    <span class="material-symbols-outlined" style="font-size: 1.5rem; color: var(--primary-color);">balance</span>
-                </div>
+            <div class="card stat-card">
+                <span class="stat-icon stat-icon-balance material-symbols-outlined" aria-hidden="true">balance</span>
+                <h3 class="card-title">${t('dashboard.unassigned')}</h3>
                 <div class="stat-value" id="sense-destinar">${formatCurrency(0)}</div>
                 <div class="stat-label">${t('dashboard.unassigned-hint')}</div>
             </div>
         </div>
-        
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-             <div class="card">
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="card">
                 <div class="card-header">
                     <h3 class="card-title">${t('dashboard.top-categories')}</h3>
-                    <span class="material-symbols-outlined" style="font-size: 1.5rem; color: #f59e0b;">pie_chart</span>
+                    <a class="btn btn-sm btn-outline" href="#analytics" data-view="analytics">${t('dashboard.see-analysis')}</a>
                 </div>
-                <div id="top-categories-list" class="space-y-3">
+                <div id="top-categories-list" class="space-y-4">
                     <div class="text-center text-sm text-gray-500">${t('common.loading')}</div>
                 </div>
             </div>
@@ -61,7 +53,7 @@ export async function initDashboard(container) {
             <div class="card">
                 <div class="card-header">
                     <h3 class="card-title">${t('dashboard.recent')}</h3>
-                    <button class="btn btn-sm btn-outline" data-view="transactions">${t('dashboard.see-all')}</button>
+                    <a class="btn btn-sm btn-outline" href="#transactions" data-view="transactions">${t('dashboard.see-all')}</a>
                 </div>
                 <div class="table-responsive">
                     <table class="table">
@@ -69,7 +61,7 @@ export async function initDashboard(container) {
                             <tr>
                                 <th>${t('table.date')}</th>
                                 <th>${t('table.company')}</th>
-                                <th>${t('table.amount')}</th>
+                                <th class="text-right">${t('table.amount')}</th>
                             </tr>
                         </thead>
                         <tbody id="recent-transactions">
@@ -131,12 +123,14 @@ function renderTopCategories(topCategories) {
     const maxValue = sortedCategories[0][1];
 
     container.innerHTML = sortedCategories.map(([name, value]) => `
-        <div class="flex items-center justify-between text-sm">
-            <span class="font-medium text-gray-700">${escapeHtml(name)}</span>
-            <span class="font-bold text-gray-900">${formatCurrency(value)}</span>
-        </div>
-        <div class="w-full bg-gray-200 rounded-full h-2.5">
-            <div class="bg-indigo-600 h-2.5 rounded-full" style="width: ${(value / maxValue) * 100}%"></div>
+        <div>
+            <div class="flex items-center justify-between gap-3 text-sm mb-1.5">
+                <span class="font-medium text-gray-700">${escapeHtml(name)}</span>
+                <span class="font-semibold text-gray-900">${formatCurrency(value)}</span>
+            </div>
+            <div class="w-full bg-gray-200 rounded-full h-2">
+                <div class="bg-primary h-2 rounded-full" style="width: ${(value / maxValue) * 100}%"></div>
+            </div>
         </div>
     `).join('');
 }

@@ -32,7 +32,7 @@ const PROBLEM_KEYS = {
 export function setUpSharedExpenseEditor(container, { save, remove = null }) {
     container.insertAdjacentHTML('beforeend', `
         <div id="shared-modal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 p-4">
-            <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 w-full max-w-lg max-h-full overflow-y-auto">
+            <div class="bg-white dark:bg-slate-800 rounded-2xl p-6 w-full max-w-lg max-h-full overflow-y-auto">
                 <h3 class="text-xl font-bold mb-1">${t('shared.title')}</h3>
                 <p id="shared-summary" class="text-sm font-medium mb-1"></p>
                 <p class="text-xs text-gray-500 dark:text-slate-400 mb-4">${t('shared.hint')}</p>
@@ -290,7 +290,7 @@ export function setUpSharedExpenseEditor(container, { save, remove = null }) {
 export function setUpRepaymentPicker(container, { save, remove = null }) {
     container.insertAdjacentHTML('beforeend', `
         <div id="repayment-modal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 p-4">
-            <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 w-full max-w-md max-h-full overflow-y-auto">
+            <div class="bg-white dark:bg-slate-800 rounded-2xl p-6 w-full max-w-md max-h-full overflow-y-auto">
                 <h3 class="text-xl font-bold mb-1">${t('shared.repay-title')}</h3>
                 <p id="repayment-summary" class="text-sm font-medium mb-1"></p>
                 <p class="text-xs text-gray-500 dark:text-slate-400 mb-4">${t('shared.repay-hint')}</p>

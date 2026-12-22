@@ -33,7 +33,7 @@ scripts/migrate.sh                    # aplica las migraciones pendientes (copia
 
 cd backend-java && ./gradlew test              # 347 unitarios, sin Docker
 cd backend-java && ./gradlew integrationTest   # 231, requieren Docker
-cd frontend && npm test                        # 143
+cd frontend && npm test                        # 148
 cd frontend && npm run test:navegador          # todas las vistas en un navegador (ver abajo)
 ```
 

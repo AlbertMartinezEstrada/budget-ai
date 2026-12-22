@@ -19,9 +19,9 @@ let loadedAccounts = [];
 
 export async function initAccounts(container) {
     container.innerHTML = `
-        <div class="page-header flex justify-between items-center mb-6">
-            <h2 class="text-2xl font-bold text-slate-800 dark:text-slate-100">${t('nav.accounts')}</h2>
-            <button id="add-account-btn" class="bg-primary text-white px-4 py-2 rounded-2xl hover:bg-primary/90 flex items-center gap-2">
+        <div class="page-header">
+            <p class="page-subtitle">${t('accounts.subtitle')}</p>
+            <button id="add-account-btn" class="btn btn-primary">
                 <span class="material-symbols-outlined">add</span>
                 ${t('accounts.add')}
             </button>
@@ -30,31 +30,31 @@ export async function initAccounts(container) {
 
         <!-- Modal -->
         <div id="account-modal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 p-4">
-            <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 w-full max-w-md max-h-full overflow-y-auto">
+            <div class="bg-white dark:bg-slate-800 rounded-2xl p-6 w-full max-w-md max-h-full overflow-y-auto">
                 <h3 class="text-xl font-bold mb-4" id="modal-title">${t('accounts.add')}</h3>
                 <form id="account-form" class="space-y-4">
                     <input type="hidden" id="account-id">
                     <div>
                         <label class="block text-sm font-medium mb-1" for="account-name">${t('common.name')}</label>
-                        <input type="text" id="account-name" required class="w-full px-3 py-2 border rounded-2xl">
+                        <input type="text" id="account-name" required class="form-control">
                     </div>
                     <div>
                         <label class="block text-sm font-medium mb-1" for="account-type">${t('common.type')}</label>
-                        <select id="account-type" class="w-full px-3 py-2 border rounded-2xl">
+                        <select id="account-type" class="form-control">
                             ${Object.keys(ACCOUNT_TYPE_LABELS).map(type => `<option value="${type}">${accountTypeLabel(type)}</option>`).join('')}
                         </select>
                     </div>
                     <div>
                         <label class="block text-sm font-medium mb-1" for="account-balance">${t('accounts.initial-balance')}</label>
-                        <input type="number" id="account-balance" step="0.01" value="0" class="w-full px-3 py-2 border rounded-2xl">
+                        <input type="number" id="account-balance" step="0.01" value="0" class="form-control">
                     </div>
                     <div>
                         <label class="block text-sm font-medium mb-1" for="account-color">${t('common.color')}</label>
-                        <input type="color" id="account-color" value="#4f46e5" class="w-full h-10 border rounded-2xl">
+                        <input type="color" id="account-color" value="#1152d4" class="w-full h-10 border rounded-xl">
                     </div>
                     <div class="flex gap-2 justify-end">
-                        <button type="button" id="cancel-btn" class="px-4 py-2 border rounded-2xl hover:bg-gray-50 dark:hover:bg-slate-700">${t('common.cancel')}</button>
-                        <button type="submit" class="bg-primary text-white px-4 py-2 rounded-2xl hover:bg-primary/90">${t('common.save')}</button>
+                        <button type="button" id="cancel-btn" class="btn btn-outline">${t('common.cancel')}</button>
+                        <button type="submit" class="btn btn-primary">${t('common.save')}</button>
                     </div>
                 </form>
             </div>
@@ -62,18 +62,18 @@ export async function initAccounts(container) {
 
         <!-- Adjust Balance Modal -->
         <div id="adjust-modal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 p-4">
-            <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 w-full max-w-md max-h-full overflow-y-auto">
+            <div class="bg-white dark:bg-slate-800 rounded-2xl p-6 w-full max-w-md max-h-full overflow-y-auto">
                 <h3 class="text-xl font-bold mb-4">${t('accounts.adjust-title')}</h3>
                 <form id="adjust-form" class="space-y-4">
                     <input type="hidden" id="adjust-account-id">
                     <div>
                         <label class="block text-sm font-medium mb-1" for="adjust-amount">${t('accounts.adjust-amount')}</label>
-                        <input type="number" id="adjust-amount" step="0.01" class="w-full px-3 py-2 border rounded-2xl">
+                        <input type="number" id="adjust-amount" step="0.01" class="form-control">
                     </div>
                     <p class="text-sm text-gray-500 dark:text-slate-400">${t('accounts.adjust-hint')}</p>
                     <div class="flex gap-2 justify-end">
-                        <button type="button" id="cancel-adjust-btn" class="px-4 py-2 border rounded-2xl hover:bg-gray-50 dark:hover:bg-slate-700">${t('common.cancel')}</button>
-                        <button type="submit" class="bg-primary text-white px-4 py-2 rounded-2xl hover:bg-primary/90">${t('accounts.adjust')}</button>
+                        <button type="button" id="cancel-adjust-btn" class="btn btn-outline">${t('common.cancel')}</button>
+                        <button type="submit" class="btn btn-primary">${t('accounts.adjust')}</button>
                     </div>
                 </form>
             </div>
@@ -112,17 +112,17 @@ async function loadAccounts() {
 function renderAccounts(accounts) {
     const container = document.getElementById('accounts-list');
     if (!accounts || accounts.length === 0) {
-        container.innerHTML = `<p class="text-gray-500 dark:text-slate-400 col-span-3 text-center py-8">${t('accounts.empty')}</p>`;
+        container.innerHTML = `<p class="empty-state">${t('accounts.empty')}</p>`;
         return;
     }
 
     container.innerHTML = accounts.map(account => {
         const color = sanitizeColor(account.color);
         return `
-        <div class="bg-white dark:bg-slate-800 rounded-3xl p-4 shadow-xs border border-slate-200 dark:border-slate-700">
+        <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 shadow-xs border border-slate-200 dark:border-slate-700">
             <div class="flex items-center justify-between mb-3">
                 <div class="flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-2xl flex items-center justify-center" style="background-color: ${color}20">
+                    <div class="w-10 h-10 rounded-xl flex items-center justify-center" style="background-color: ${color}20">
                         <span class="material-symbols-outlined" style="color: ${color}">account_balance_wallet</span>
                     </div>
                     <div>
@@ -131,14 +131,14 @@ function renderAccounts(accounts) {
                     </div>
                 </div>
                 <div class="flex gap-1">
-                    <button data-action="adjust" data-id="${account.id}" class="p-1 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg" title="${t('accounts.adjust-title')}">
-                        <span class="material-symbols-outlined text-sm">edit</span>
+                    <button data-action="adjust" data-id="${account.id}" class="icon-btn" title="${t('accounts.adjust-title')}">
+                        <span class="material-symbols-outlined">balance</span>
                     </button>
-                    <button data-action="edit" data-id="${account.id}" class="p-1 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg" title="${t('common.edit')}">
-                        <span class="material-symbols-outlined text-sm">settings</span>
+                    <button data-action="edit" data-id="${account.id}" class="icon-btn" title="${t('common.edit')}">
+                        <span class="material-symbols-outlined">edit</span>
                     </button>
-                    <button data-action="delete" data-id="${account.id}" class="p-1 hover:bg-red-50 text-red-600 rounded-lg" title="${t('common.delete')}">
-                        <span class="material-symbols-outlined text-sm">delete</span>
+                    <button data-action="delete" data-id="${account.id}" class="icon-btn icon-btn-danger" title="${t('common.delete')}">
+                        <span class="material-symbols-outlined">delete</span>
                     </button>
                 </div>
             </div>
@@ -154,7 +154,7 @@ function renderAccounts(accounts) {
 // El color va a parar a un atribut style, on escapar no n'hi ha prou:
 // només s'accepta un codi hexadecimal.
 function sanitizeColor(color) {
-    return /^#[0-9a-fA-F]{6}$/.test(color || '') ? color : '#4f46e5';
+    return /^#[0-9a-fA-F]{6}$/.test(color || '') ? color : '#1152d4';
 }
 
 function openModal(account = null) {
@@ -168,7 +168,7 @@ function openModal(account = null) {
         document.getElementById('account-name').value = account.nom;
         document.getElementById('account-type').value = account.tipus;
         document.getElementById('account-balance').value = account.saldo_actual || 0;
-        document.getElementById('account-color').value = account.color || '#4f46e5';
+        document.getElementById('account-color').value = account.color || '#1152d4';
     } else {
         title.textContent = t('accounts.add');
         form.reset();

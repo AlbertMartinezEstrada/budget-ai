@@ -1,4 +1,5 @@
 import { t, getLocale, getLanguage, useLanguage, rememberLanguage, supportedLanguage, translatePage } from './i18n.js';
+import { showTheme } from './theme.js';
 
 /**
  * On és el backend, segons com s'ha obert la pàgina.
@@ -27,20 +28,8 @@ export const appState = {
 };
 
 function applyTheme(theme) {
-    const html = document.documentElement;
-    if (theme === 'dark') {
-        html.classList.add('dark');
-    } else if (theme === 'light') {
-        html.classList.remove('dark');
-    } else if (theme === 'system') {
-        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-        if (prefersDark) {
-            html.classList.add('dark');
-        } else {
-            html.classList.remove('dark');
-        }
-    }
     appState.theme = theme;
+    showTheme(theme);
 }
 
 function applyCurrency(currency) {
