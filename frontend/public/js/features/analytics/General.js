@@ -1,5 +1,6 @@
 import { getGeneralAnalysis, getCategoryMovements, formatCurrency, escapeHtml } from '../../api.js';
 import { t, formatNumber, formatPercent, formatDate } from '../../i18n.js';
+import { latestRequest } from '../../latestRequest.js';
 import {
     PERIOD_KINDS, periodOptions, periodRange, rangeLabel, SUMMARY_METRICS, changeOf, formatChange,
     structureShares, STRUCTURE_SERIES, EVOLUTION_SERIES, chartTheme, unclassifiedIsHigh, barWidths,
@@ -59,10 +60,13 @@ export async function initGeneral(container) {
         container.querySelector('#general-value-wrapper').classList.toggle('hidden', options.length === 0);
     };
 
+    const startRequest = latestRequest();
     const load = async () => {
+        const isLatest = startRequest();
         const { from, to } = periodRange(kindSelect.value, valueSelect.value);
         try {
             const result = await getGeneralAnalysis(from, to);
+            if (!isLatest()) return;
             container.querySelector('#general-range').textContent = result.anterior
                 ? t('general.range-versus', {
                     range: rangeLabel(result.des_de, result.fins_a),
@@ -71,6 +75,7 @@ export async function initGeneral(container) {
                 : rangeLabel(result.des_de, result.fins_a);
             render(content, result);
         } catch (error) {
+            if (!isLatest()) return;
             content.innerHTML = `<div class="p-3 rounded-2xl text-sm bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300">
                 ${escapeHtml(t('general.load-failed', { message: error.message }))}</div>`;
         }
