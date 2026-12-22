@@ -65,4 +65,26 @@ class AssistantIntegrationTest extends AbstractIntegrationTest {
     void checkNeedsSession() throws Exception {
         mockMvc.perform(get("/ia/prova")).andExpect(status().isUnauthorized());
     }
+
+    @Test
+    @DisplayName("POST /asistente sense clau és el mateix 503, i sense sessió un 401")
+    void askingWithoutKeyOrSession() throws Exception {
+        String question = objectMapper.writeValueAsString(Map.of("pregunta", "Quant he gastat aquest mes?"));
+
+        mockMvc.perform(post("/asistente").contentType(MediaType.APPLICATION_JSON).content(question))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/asistente").cookie(logIn()).header("Accept-Language", "pt")
+                        .contentType(MediaType.APPLICATION_JSON).content(question))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.message", containsString("GEMINI_API_KEY")));
+    }
+
+    @Test
+    @DisplayName("POST /asistente sense pregunta és un 400 en l'idioma de la pantalla")
+    void emptyQuestionIsABadRequest() throws Exception {
+        mockMvc.perform(post("/asistente").cookie(logIn()).header("Accept-Language", "es")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"pregunta\":\"  \"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Escribe una pregunta."));
+    }
 }

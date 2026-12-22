@@ -213,6 +213,21 @@ importe que ella dijera.
 
 Sin `GEMINI_API_KEY`, la importación funciona igual pero sin clasificar.
 
+## El asistente
+
+`POST /asistente` contesta preguntas sobre los gastos («¿cuánto gasté en
+restaurantes en septiembre?»). El modelo no ve la base de datos: decide qué
+herramienta llamar (`ExpenseTools`), el backend la ejecuta y le devuelve el
+resultado, y con eso redacta la respuesta.
+
+- **Las cifras no las calcula el modelo.** `spentByCategory` sale de
+  `AnalyticsService.getCategoryBreakdown`, como la pantalla, y ya trae el total.
+- **Las herramientas solo leen.**
+- Si el modelo se equivoca en un parámetro (una categoría que no existe), le
+  llega el error con las que hay y puede volver a probar.
+- Cada pregunta va sola, sin las anteriores. Viajan a Gemini la pregunta y lo que
+  devuelvan las herramientas.
+
 ## Presupuestos: coste de vida y caja
 
 ### Categorías en árbol

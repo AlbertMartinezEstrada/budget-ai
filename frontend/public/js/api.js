@@ -751,6 +751,17 @@ export async function getPossibleRepeats() {
     return handleResponse(response);
 }
 
+// ============ ASSISTENT ============
+/** La resposta de l'assistent a una pregunta sobre les despeses, en l'idioma de la pantalla. */
+export async function askAssistant(question) {
+    const response = await apiFetch('/asistente', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pregunta: question }),
+    });
+    return (await handleResponse(response)).resposta;
+}
+
 // ============ DEUTES I PRÉSTECS ============
 // Cada deute arriba amb el que s'ha retornat, el que queda i el calendari amb
 // l'estat de cada pagament: el backend ho calcula a partir dels moviments

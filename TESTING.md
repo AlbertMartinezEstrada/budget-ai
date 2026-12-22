@@ -255,11 +255,20 @@ prendria el text per una plantilla.
 Que amb clau Spring AI faci servir el nostre client, que té límit de temps, i
 que sense clau no se'n creï cap. No es connecta enlloc.
 
+### `ExpenseToolsTest` i `ExpenseToolsIntegrationTest`
+
+Les eines que l'assistent pot fer servir. Que una categoria es trobi sense mirar
+accents ni majúscules, que un bloc sumi les seves fulles, que un paràmetre
+dolent digui què s'esperava (el model ho llegeix i ho corregeix) i que no es
+puguin demanar més de 20 moviments. Amb la base de dades, que els imports siguin
+els de `/analytics/category-breakdown`, també amb un moviment dividit.
+
 ### `AssistantServiceTest` i `ChatModelWithoutKeyTest`
 
-L'assistent de Spring AI, amb un `ChatModel` fals que sempre respon el mateix:
-el CI no crida Google ni necessita cap clau. Que amb model torni la resposta i
-li faci la pregunta de comprovació, i que sense model torni buit en lloc de
+L'assistent de Spring AI, amb un `ChatModel` fals: el CI no crida Google ni
+necessita cap clau. El circuit sencer d'una eina (el model la demana, s'executa
+i en rep el resultat, també quan falla), les preguntes buides o massa llargues,
+que es rebutgen sense cridar el model, i que sense model torni buit en lloc de
 petar.
 
 El segon, que sense clau de Gemini (o amb la clau buida del `.env`) el model de

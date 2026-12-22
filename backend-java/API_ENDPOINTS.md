@@ -577,8 +577,18 @@ de quien lo envía en `deutors`). Son solo de entrada: no se devuelven.
   {"resposta": "funciona"}
   ```
   Sin `GEMINI_API_KEY`, **503** con el mensaje de que falta la clave (en el
-  idioma de `Accept-Language`). Una clave que Google rechaza es un 500 con
-  referencia: el motivo está en el log del backend.
+  idioma de `Accept-Language`). Si Gemini no contesta o rechaza la clave, **502**:
+  el motivo está en el log del backend.
+- `POST /asistente` - Contesta una pregunta sobre los gastos, en el idioma de
+  `Accept-Language`. Solo consulta.
+  ```json
+  {"pregunta": "¿Cuánto gasté en restaurantes en septiembre?"}
+  ```
+  ```json
+  {"resposta": "En septiembre gastaste 84,30 € en restaurantes."}
+  ```
+  Una pregunta vacía o de más de 500 caracteres es un **400**. Sin clave o sin
+  respuesta de Gemini, como `/ia/prova`.
 
 ---
 

@@ -56,6 +56,7 @@ const VIEWS = [
     { view: 'analytics' },
     { view: 'analytics/presupuesto' },
     { view: 'analytics/decisiones' },
+    { view: 'assistant' },
     { view: 'settings' }
 ];
 
@@ -645,6 +646,42 @@ if (firstImport) {
     await checkMonthTotals();
     await checkPossibleRepeats();
 }
+
+/**
+ * L'assistent. Aquí no hi ha clau de Gemini, així que la resposta es posa a mà:
+ * el que es mira és la pantalla. La pregunta ha d'arribar en l'idioma triat, i
+ * el text de la resposta no s'ha d'interpretar com a HTML.
+ */
+async function checkAssistant() {
+    currentStep = 'assistent';
+    await openView('assistant', 'light');
+    const asked = [];
+    await page.route(url => url.pathname.endsWith('/asistente'), async (route) => {
+        asked.push(route.request().postDataJSON().pregunta);
+        await route.fulfill({
+            json: { resposta: 'Has gastat 84,30 € en <b>Restaurants</b>.' },
+            headers: { 'Access-Control-Allow-Origin': FRONTEND_URL, 'Access-Control-Allow-Credentials': 'true' }
+        });
+    });
+    await page.fill('#assistant-question', 'Quant he gastat en restaurants?');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => /84,30/.test(document.getElementById('assistant-log').textContent), null, { timeout: 5000 })
+        .catch(() => fail('la resposta de l\'assistent no surt'));
+    if (await page.locator('#assistant-log b').count()) fail('la resposta de l\'assistent s\'interpreta com a HTML');
+    if (await page.inputValue('#assistant-question')) fail('després de la resposta, la pregunta es queda escrita');
+    await page.click('[data-example]');
+    await page.waitForFunction(() => document.querySelectorAll('#assistant-log .answer').length === 2, null, { timeout: 5000 });
+    await waitForQuietNetwork();
+    if (asked.length !== 2 || asked[0] !== 'Quant he gastat en restaurants?') fail(`a l'assistent li arriba: ${JSON.stringify(asked)}`);
+    for (const theme of ['light', 'dark']) {
+        await setTheme(theme);
+        for (const problem of await page.evaluate(lowContrastTexts)) fail(`poc contrast (${theme}): ${problem}`);
+        await page.screenshot({ path: path.join(RESULTS_DIR, `assistant-${theme}-resposta.png`) });
+    }
+    await setTheme('light');
+    await page.unrouteAll({ behavior: 'wait' });
+}
+await checkAssistant();
 
 // ---- Totes les vistes, en clar i en fosc ----
 for (const theme of ['light', 'dark']) {
