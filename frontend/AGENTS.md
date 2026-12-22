@@ -65,6 +65,10 @@ No hay estado compartido: se monta de cero cada vez.
 año y enseguida el mes lanzaba dos, y si la primera respondía después salían las
 cifras de otro mes sin avisar.
 
+**Un formulario que guarda** engancha su `submit` con `submitOnce()`
+(`js/submitOnce.js`): bloquea el botón hasta que acaba. Sin él, un doble clic
+creaba dos transferencias y movía el dinero dos veces.
+
 **Todo tiene que caber en el móvil.** Por debajo de 768 px (el `md` de Tailwind)
 la barra lateral es un menú plegado que abre el botón de la cabecera
 (`js/mobileMenu.js`, `css/layout.css`). La prueba de navegador recorre todas las

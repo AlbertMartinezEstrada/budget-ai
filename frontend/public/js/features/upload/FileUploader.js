@@ -11,6 +11,7 @@ import { setUpDebtLinkPicker } from './DebtLinkPicker.js';
 import { debtDisplayName, suggestedDebtCategory } from '../../debtLinks.js';
 import { receiptLabel } from '../../debtReceipts.js';
 import { t, formatDate, formatList } from '../../i18n.js';
+import { submitOnce } from '../../submitOnce.js';
 
 /**
  * Ingrés o despesa.
@@ -452,7 +453,7 @@ export async function initUpload(container) {
     const ruleTransferSelect = document.getElementById('rule-transfer');
     ruleTransferSelect.innerHTML = counterpartOptions(accounts, null, null, t('upload.rule-not-transfer'));
 
-    document.getElementById('rule-form').addEventListener('submit', async (event) => {
+    document.getElementById('rule-form').addEventListener('submit', submitOnce(async (event) => {
         event.preventDefault();
         const patro = document.getElementById('rule-pattern').value.trim();
         if (!patro) return;
@@ -472,7 +473,7 @@ export async function initUpload(container) {
         } catch (error) {
             alert(error.message || t('upload.rule-save-failed'));
         }
-    });
+    }));
 
     rulesList.addEventListener('click', async (event) => {
         const button = event.target.closest('button[data-action="delete-rule"]');

@@ -1,5 +1,6 @@
 import { getGoals, createGoal, updateGoal, deleteGoal, addAmountToGoal, formatCurrency, escapeHtml } from '../../api.js';
 import { t, formatDate, formatPercent } from '../../i18n.js';
+import { submitOnce } from '../../submitOnce.js';
 
 export async function initGoals(container) {
     container.innerHTML = `
@@ -48,7 +49,7 @@ export async function initGoals(container) {
     document.getElementById('goal-modal').addEventListener('click', (event) => {
         if (event.target.id === 'goal-modal') closeModal();
     });
-    document.getElementById('goal-form').addEventListener('submit', handleSubmit);
+    document.getElementById('goal-form').addEventListener('submit', submitOnce(handleSubmit));
     document.getElementById('goals-list').addEventListener('click', handleListClick);
 }
 
@@ -128,7 +129,7 @@ async function handleSubmit(event) {
             await createGoal(data);
         }
         closeModal();
-        loadGoals();
+        await loadGoals();
     } catch (error) {
         alert(t('goals.save-failed', { message: error.message }));
     }

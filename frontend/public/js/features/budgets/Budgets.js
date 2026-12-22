@@ -9,6 +9,8 @@ import { t, formatPercent, formatMonth, formatMonthName } from '../../i18n.js';
 import { monthTotals } from '../../budgetTotals.js';
 import { formatDeviation } from '../../budgetReview.js';
 import { latestRequest } from '../../latestRequest.js';
+import { submitOnce } from '../../submitOnce.js';
+import { budgetYears } from '../../budgetYears.js';
 
 // Tailwind no pot generar classes construïdes en temps d'execució
 // (`bg-${color}-500`), així que s'enumeren senceres.
@@ -244,7 +246,7 @@ export async function initBudgets(container) {
     `;
 
     const yearSelect = document.getElementById('budget-year');
-    for (let year = now.getFullYear(); year >= now.getFullYear() - 5; year--) {
+    for (const year of budgetYears(now)) {
         const option = document.createElement('option');
         option.value = year;
         option.textContent = year;
@@ -265,10 +267,10 @@ export async function initBudgets(container) {
         if (event.target.id === 'fixed-costs-modal') closeFixedCosts();
     });
     document.getElementById('fixed-costs-list').addEventListener('click', handleFixedCostListClick);
-    document.getElementById('fixed-cost-form').addEventListener('submit', handleFixedCostSubmit);
+    document.getElementById('fixed-cost-form').addEventListener('submit', submitOnce(handleFixedCostSubmit));
     document.getElementById('fixed-cost-cancel').addEventListener('click', resetFixedCostForm);
     document.getElementById('cancel-btn').addEventListener('click', () => closeModal());
-    document.getElementById('budget-form').addEventListener('submit', handleSubmit);
+    document.getElementById('budget-form').addEventListener('submit', submitOnce(handleSubmit));
     document.getElementById('budgets-list').addEventListener('click', handleListClick);
     document.getElementById('salary-header').addEventListener('click', handleHeaderClick);
     document.getElementById('budget-year').addEventListener('change', loadSummary);
