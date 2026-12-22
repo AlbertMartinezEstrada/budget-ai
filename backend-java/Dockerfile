@@ -1,6 +1,6 @@
 # La mateixa versió de Gradle que el wrapper (gradle/wrapper): abans la
 # imatge en feia servir una altra, la 8.5.
-FROM gradle:8.14.3-jdk21 AS build
+FROM gradle:8.14.9-jdk21 AS build
 
 WORKDIR /app
 
