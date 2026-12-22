@@ -428,6 +428,11 @@ la puerta a que se contradigan; el endpoint recibe el mes por parámetro y
 considera vigente cualquier presupuesto cuyo periodo lo solape, así que un
 presupuesto trimestral o anual también aparece.
 
+Los importes que solapan un mes se suman, pero **una categoría no puede tener dos
+asignaciones para los mismos meses**: 250 € y luego 260 € daban 510 €, y la
+pantalla solo dejaba editar una. `BudgetService` rechaza la segunda con un
+mensaje que dice dónde cambiar la primera.
+
 **La interfaz aplica ese mismo filtro.** Sin él, el botón de editar de un
 bloque abría el presupuesto de otro mes: la pantalla decía «sin asignar» y el
 formulario salía lleno, y el porcentaje se guardaba calculado sobre el bote del

@@ -17,6 +17,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -265,5 +266,81 @@ class RecurringBudgetIntegrationTest extends AbstractIntegrationTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("ha d'anar a una categoria d'ingressos");
         assertThat(recurringRepository.findAll()).isEmpty();
+    }
+
+    // ============ DUES ASSIGNACIONS PER AL MATEIX PERÍODE ============
+
+    private String allocation(Category category, String amount, LocalDate start, LocalDate end) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("category", Map.of("id", category.getId()));
+        body.put("quantitat_limit", new BigDecimal(amount));
+        body.put("periode_inici", start.toString());
+        body.put("periode_fi", end.toString());
+        body.put("actiu", true);
+        return objectMapper.writeValueAsString(body);
+    }
+
+    private ResultActions createAllocation(String body) throws Exception {
+        return mockMvc.perform(post("/budgets").cookie(login())
+                .header("Accept-Language", "es").contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    @Test
+    @DisplayName("Assignar dos cops la mateixa categoria i mes es rebutja, i no suma")
+    void aRepeatedAllocationIsRejected() throws Exception {
+        createAllocation(allocation(electricity, "250.00", OCTOBER.atDay(1), OCTOBER.atEndOfMonth()))
+                .andExpect(status().isOk());
+
+        createAllocation(allocation(electricity, "260.00", OCTOBER.atDay(1), OCTOBER.atEndOfMonth()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message", containsString("«Llum» ya tiene una asignación")));
+        // Acabar un dia abans no en fa una altra.
+        createAllocation(allocation(electricity, "260.00", OCTOBER.atDay(1), OCTOBER.atDay(30)))
+                .andExpect(status().isBadRequest());
+
+        assertThat(budgetRepository.findAll()).singleElement()
+                .satisfies(budget -> assertThat(budget.getLimitAmount()).isEqualByComparingTo("250.00"));
+    }
+
+    @Test
+    @DisplayName("Un altre mes, un període més llarg o una altra categoria sí que hi caben")
+    void differentAllocationsAreAccepted() throws Exception {
+        createAllocation(allocation(electricity, "250.00", OCTOBER.atDay(1), OCTOBER.atEndOfMonth()))
+                .andExpect(status().isOk());
+        createAllocation(allocation(electricity, "250.00", NOVEMBER.atDay(1), NOVEMBER.atEndOfMonth()))
+                .andExpect(status().isOk());
+        createAllocation(allocation(electricity, "90.00", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31)))
+                .andExpect(status().isOk());
+        createAllocation(allocation(home, "900.00", OCTOBER.atDay(1), OCTOBER.atEndOfMonth()))
+                .andExpect(status().isOk());
+
+        assertThat(budgetRepository.findAll()).hasSize(4);
+    }
+
+    @Test
+    @DisplayName("Dues assignacions repetides d'abans es poden corregir, però no se'n pot moure cap a sobre d'una altra")
+    void updatingChecksOnlyWhenTheAllocationMoves() throws Exception {
+        Budget first = budgetRepository.save(storedAllocation(OCTOBER));
+        budgetRepository.save(storedAllocation(OCTOBER));
+        Budget next = budgetRepository.save(storedAllocation(NOVEMBER));
+
+        mockMvc.perform(put("/budgets/" + first.getId()).cookie(login()).contentType(MediaType.APPLICATION_JSON)
+                        .content(allocation(electricity, "100.00", OCTOBER.atDay(1), OCTOBER.atEndOfMonth())))
+                .andExpect(status().isOk());
+        mockMvc.perform(put("/budgets/" + next.getId()).cookie(login()).contentType(MediaType.APPLICATION_JSON)
+                        .content(allocation(electricity, "100.00", OCTOBER.atDay(1), OCTOBER.atEndOfMonth())))
+                .andExpect(status().isBadRequest());
+
+        assertThat(budgetRepository.findById(next.getId()).orElseThrow().getPeriodStart()).isEqualTo(NOVEMBER.atDay(1));
+    }
+
+    private Budget storedAllocation(YearMonth month) {
+        Budget budget = new Budget();
+        budget.setCategory(electricity);
+        budget.setLimitAmount(new BigDecimal("50.00"));
+        budget.setPeriodStart(month.atDay(1));
+        budget.setPeriodEnd(month.atEndOfMonth());
+        budget.setActive(true);
+        return budget;
     }
 }
