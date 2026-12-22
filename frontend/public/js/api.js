@@ -751,6 +751,65 @@ export async function getPossibleRepeats() {
     return handleResponse(response);
 }
 
+// ============ ASSISTENT ============
+/** Els PDF als quals es pot preguntar: [{nom, pagines}]. */
+export async function getDocuments() {
+    return handleResponse(await apiFetch('/documents'));
+}
+
+export async function uploadDocument(file) {
+    const formData = new FormData();
+    formData.append('file', file);
+    return handleResponse(await apiFetch('/documents', { method: 'POST', body: formData }));
+}
+
+export async function deleteDocument(name) {
+    const response = await apiFetch(`/documents?${new URLSearchParams({ nom: name })}`, { method: 'DELETE' });
+    if (!response.ok) throw new Error(await extractErrorMessage(response));
+}
+
+/** @returns {resposta, fonts: [{document, pagina}]} */
+export async function askDocuments(question) {
+    return handleResponse(await apiFetch('/documents/pregunta', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pregunta: question }),
+    }));
+}
+
+/** Una categoria per a cada moviment que no en té, sense desar res: [{moviment, categoria, motiu}]. */
+export async function proposeCategories() {
+    return handleResponse(await apiFetch('/asistente/propostes', { method: 'POST' }));
+}
+
+/**
+ * Desa les aprovades.
+ * @param approved [{id, categoria}]
+ * @returns {aplicades, omeses}
+ */
+export async function confirmProposals(approved) {
+    return handleResponse(await apiFetch('/asistente/propostes/confirmar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(approved),
+    }));
+}
+
+/** Els moviments que més s'assemblen al text: [{similitud, moviment}], del més al menys. */
+export async function searchTransactions(text) {
+    return handleResponse(await apiFetch(`/gastos/cerca?${new URLSearchParams({ text })}`));
+}
+
+/** La resposta de l'assistent a una pregunta sobre les despeses, en l'idioma de la pantalla. */
+export async function askAssistant(question) {
+    const response = await apiFetch('/asistente', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pregunta: question }),
+    });
+    return (await handleResponse(response)).resposta;
+}
+
 // ============ DEUTES I PRÉSTECS ============
 // Cada deute arriba amb el que s'ha retornat, el que queda i el calendari amb
 // l'estat de cada pagament: el backend ho calcula a partir dels moviments

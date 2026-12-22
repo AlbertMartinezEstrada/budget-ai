@@ -41,6 +41,7 @@ public class ImportRuleService {
                 }
                 if (rule.getCategoryName() != null && !rule.getCategoryName().isBlank()) {
                     transaction.setCategoria(rule.getCategoryName());
+                    transaction.setDoubtfulCategory(false);
                 }
             }
         }

@@ -157,6 +157,15 @@ fi
 
 for file in "${pending[@]}"; do
     name="$(basename "$file")"
+    # La 022 necessita la imatge nova de la base de dades. Sense mirar-ho, l'error
+    # era que no es troba un fitxer del servidor, que no diu què s'ha de fer.
+    if [ "$name" = "022_pgvector.sql" ] &&
+        [ "$(run_sql -tA -c "SELECT count(*) FROM pg_available_extensions WHERE name = 'vector'" < /dev/null)" = "0" ]; then
+        echo "ERROR: la $name necessita la imatge nova de la base de dades (pgvector). Torna-la a" >&2
+        echo "crear, que les dades es conserven, i repeteix les migracions:" >&2
+        echo "  docker compose up -d db" >&2
+        exit 1
+    fi
     echo "→ $name"
     if ! output="$(run_sql < "$file" 2>&1)"; then
         echo "$output" >&2

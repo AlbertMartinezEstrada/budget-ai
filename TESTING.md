@@ -244,16 +244,71 @@ decidir empresa, categoria i descripció; l'import, la data, el tipus i el hash
 de verificació no es toquen mai. Es cobreix el cas en què retorna un nombre de
 files diferent del que se li ha enviat.
 
-També la crida a Gemini, amb un servidor simulat (`MockRestServiceServer`): que
-la clau vagi a la capçalera `x-goog-api-key` i no a l'adreça, i que si Gemini
-falla o respon amb una forma inesperada la importació continuï amb els
-moviments tal com eren, sense classificar.
+El model és fals (`support/FakeChatModel`). Si falla, o respon amb una forma
+inesperada, la importació continua amb els moviments tal com eren, sense
+classificar. També que una categoria amb poca confiança quedi marcada per
+revisar, i que un concepte amb claus (`{}`) no tombi la petició: Spring AI
+prendria el text per una plantilla.
 
-### `AssistantServiceTest` i `ChatModelWithoutKeyTest`
+### `GeminiClientConfigTest`
 
-L'assistent de Spring AI, amb un `ChatModel` fals que sempre respon el mateix:
-el CI no crida Google ni necessita cap clau. Que amb model torni la resposta i
-li faci la pregunta de comprovació, i que sense model torni buit en lloc de
+Que amb clau Spring AI faci servir el nostre client, que té límit de temps, i
+que sense clau no se'n creï cap. No es connecta enlloc.
+
+### `ExpenseToolsTest` i `ExpenseToolsIntegrationTest`
+
+Les eines que l'assistent pot fer servir. Que una categoria es trobi sense mirar
+accents ni majúscules, que un bloc sumi les seves fulles, que un paràmetre
+dolent digui què s'esperava (el model ho llegeix i ho corregeix) i que no es
+puguin demanar més de 20 moviments. Amb la base de dades, que els imports siguin
+els de `/analytics/category-breakdown`, també amb un moviment dividit.
+
+### `TransactionSearchIntegrationTest`
+
+La cerca per significat contra pgvector, amb un model d'embeddings fals
+(`FakeEmbeddingModel`) on cada paraula coneguda té un tema: «sopar» i
+«restaurant» cauen al mateix lloc. Que trobi pel tema i no per la paraula, que
+els moviments importats s'indexin sols, que els que ja hi eren s'indexin un sol
+cop, i que editar-ne o esborrar-ne un no deixi l'índex antic. El que troba el
+model de debò no es pot provar sense clau.
+
+### `CategoryProposalsIntegrationTest`
+
+L'agent que proposa categories: la base de dades no canvia fins que es confirma, i
+llavors només en les aprovades. El que s'inventa el model no surt, i un moviment
+classificat mentrestant no es trepitja.
+
+### `EvaluationTest` (`./gradlew evaluationTest`)
+
+Deu preguntes a l'assistent amb el Gemini de debò, sobre `test_bank_statement.csv`.
+No forma part ni de `test` ni d'`integrationTest`, ni s'executa al CI: cal Docker i
+`GEMINI_API_KEY` a l'entorn, i gasta tokens. Un model no respon sempre igual: si
+en falla una, mira la resposta a l'informe abans de tocar res.
+
+`SampleStatementIntegrationTest` comprova, sense clau, que les xifres que s'hi
+esperen són les que donen les eines.
+
+### `PdfTextReaderTest` i `DocumentsIntegrationTest`
+
+Preguntar als documents, amb un contracte inventat
+(`src/test/resources/documents`, l'única carpeta on el `.gitignore` deixa pujar
+PDF). Que cada tros sàpiga la seva pàgina, que un d'escanejat o un fitxer que no
+és un PDF es rebutgin, que una font inventada pel model no surti, i que documents
+i moviments no es barregin a la cerca.
+
+### `McpTokenFilterTest` i `McpServerIntegrationTest`
+
+El servidor MCP amb un client MCP de debò, per HTTP. Que surtin les tres eines i
+totes diguin que només llegeixen, que en tornin les dades, que un error digui què
+passa, i qui hi entra: només el token propi, ni la sessió de l'aplicació ni un
+token buit. Per provar-lo a mà, MCP Inspector (`MCP.md`).
+
+### `AssistantServiceTest` i `ModelsWithoutKeyTest`
+
+L'assistent de Spring AI, amb un `ChatModel` fals: el CI no crida Google ni
+necessita cap clau. El circuit sencer d'una eina (el model la demana, s'executa
+i en rep el resultat, també quan falla), les preguntes buides o massa llargues,
+que es rebutgen sense cridar el model, i que sense model torni buit en lloc de
 petar.
 
 El segon, que sense clau de Gemini (o amb la clau buida del `.env`) el model de

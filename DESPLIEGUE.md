@@ -169,6 +169,7 @@ rm copia.sql
 
 ```bash
 git pull
+docker compose up -d db
 scripts/migrate.sh
 docker compose up -d --build
 ```

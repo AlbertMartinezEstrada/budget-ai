@@ -198,8 +198,11 @@ La columna además tiene una restricción de unicidad en la base de datos, como
 
 ### Qué puede decidir la IA, y qué no
 
-Gemini recibe la lista de movimientos y devuelve empresa, categoría y
-descripción. **Solo eso se aplica.** El importe, la fecha, el tipo y el hash se
+Gemini recibe la lista de movimientos (con `ChatClient`, de Spring AI) y devuelve
+empresa, categoría, descripción y cuánto confía en la categoría. Spring AI añade
+al mensaje el esquema del record `TransactionClassification` y convierte la
+respuesta. **Solo eso se aplica**; con una confianza baja, la revisión pide
+comprobar la categoría. El importe, la fecha, el tipo y el hash se
 conservan siempre del CSV original.
 
 Si la IA devuelve un número de filas distinto del que se le envió, el
@@ -209,6 +212,86 @@ guardaban las transacciones inventadas por la IA: sin hash, sin tipo y con el
 importe que ella dijera.
 
 Sin `GEMINI_API_KEY`, la importación funciona igual pero sin clasificar.
+
+## El asistente
+
+`POST /asistente` contesta preguntas sobre los gastos («¿cuánto gasté en
+restaurantes en septiembre?»). El modelo no ve la base de datos: decide qué
+herramienta llamar (`ExpenseTools`), el backend la ejecuta y le devuelve el
+resultado, y con eso redacta la respuesta.
+
+- **Las cifras no las calcula el modelo.** `spentByCategory` sale de
+  `AnalyticsService.getCategoryBreakdown`, como la pantalla, y ya trae el total.
+- **Las herramientas solo leen.**
+- Si el modelo se equivoca en un parámetro (una categoría que no existe), le
+  llega el error con las que hay y puede volver a probar.
+- Cada pregunta va sola, sin las anteriores. Viajan a Gemini la pregunta y lo que
+  devuelvan las herramientas.
+
+Las llamadas del asistente pasan por `ModelCalls`, que les pone límites: tokens de
+salida y ocho rondas de herramientas. Un modelo que no para de pedir herramientas
+gastaría sin fin.
+
+### Proponer categorías
+
+`CategoryProposalService` es un agente en dos pasos, y el modelo solo hace el
+primero:
+
+1. **Proponer** (`POST /asistente/propostes`): el modelo pide los movimientos sin
+   categoría («Altres» o ninguna, 40 como máximo, sin traspasos ni divididos), las
+   categorías que hay y qué has hecho otras veces con esa empresa. Sus herramientas
+   (`CategoryProposalTools`) solo leen. Se descarta lo que se invente: un
+   movimiento que no tocaba, una categoría que no existe o un grupo.
+2. **Confirmar** (`POST /asistente/propostes/confirmar`): guarda las que has
+   marcado. Se vuelve a mirar cada movimiento, y si mientras tanto le has puesto
+   categoría, no se toca. Lo único que cambia es la categoría.
+
+## La búsqueda por significado
+
+`GET /gastos/cerca?text=cena con amigos` encuentra «Restaurante La Tasca» aunque
+no compartan ninguna palabra. De cada movimiento se guarda en `vector_store` un
+texto (concepto, empresa y descripción) con su embedding, 768 números que
+calcula Gemini; buscar es calcular el del texto y pedir a pgvector los más
+cercanos por coseno.
+
+- **Se indexa después de guardar y en segundo plano** (`TransactionIndexer`): si
+  Gemini falla, la importación ya está hecha. Al arrancar y cada hora se retoma
+  lo que falte, y así entraron también los movimientos que ya había.
+- **El texto guardado dice si está al día.** Si no coincide con el del
+  movimiento, se vuelve a calcular; no hay que apuntar qué se ha editado.
+- **`metadata.kind`** separa los movimientos (`transaction`) de los documentos.
+- El umbral mínimo (`SEARCH_MIN_SIMILARITY`, 0,6) depende del modelo. No está
+  ajustado con datos reales: si salen movimientos que no vienen a cuento, súbelo.
+- Viaja a Gemini el texto de todos los movimientos, no solo el de los importados
+  a partir de ahora.
+
+## Preguntar a los documentos
+
+Se sube un PDF (un contrato, una factura) y se le pregunta: «¿qué dice el contrato
+del gimnasio sobre la baja?». La respuesta cita el documento y la página.
+
+`PdfTextReader` saca el texto página a página y lo parte en trozos, que van a
+`vector_store` con `kind = document`, `document_name` y `page`. Al preguntar, el
+`QuestionAnswerAdvisor` de Spring AI busca los seis que más se parecen y se los
+pasa al modelo.
+
+- **El fichero no se guarda**, solo su texto. Subir otro con el mismo nombre lo
+  sustituye.
+- **Las fuentes se comprueban**: el modelo dice cuáles ha usado, y solo salen las
+  que de verdad le habían llegado.
+- **Sin umbral de parecido**, al revés que con los movimientos: que la respuesta no
+  está lo tiene que decir el modelo, con los trozos delante.
+- Un PDF escaneado no tiene texto y se rechaza.
+- Viajan a Gemini el texto entero al subirlo y, en cada pregunta, los trozos.
+
+## El servidor MCP
+
+`POST /mcp` ofrece tres herramientas de solo lectura a asistentes de fuera, como
+Claude Desktop ([MCP.md](MCP.md)). `McpTools` no tiene lógica: llama a
+`ExpenseTools` y a `DocumentService`, los mismos que usa el asistente.
+
+Tiene su propia cadena de seguridad en `SecurityConfig`, con `MCP_TOKEN`: ni la
+cookie de sesión abre `/mcp`, ni el token abre el resto de la API.
 
 ## Presupuestos: coste de vida y caja
 

@@ -12,13 +12,15 @@ import { initDebts } from './features/debts/Debts.js';
 import { initTransfers } from './features/transfers/Transfers.js';
 import { initRecurring } from './features/recurring/RecurringTransactions.js';
 import { initAnalytics } from './features/analytics/Analytics.js';
+import { initAssistant } from './features/assistant/Assistant.js';
 import { initSettings } from './features/settings/Settings.js';
 import { setUpMobileMenu } from './mobileMenu.js';
 import { t, useLanguage, preferredLanguage, translatePage, REFERENCE_LANGUAGE } from './i18n.js';
 
 const VIEWS = [
     'dashboard', 'transactions', 'upload', 'accounts', 'budgets',
-    'categories', 'goals', 'debts', 'transfers', 'recurring', 'analytics', 'settings'
+    'categories', 'goals', 'debts', 'transfers', 'recurring', 'analytics',
+    'assistant', 'settings'
 ];
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -112,6 +114,9 @@ async function startApp() {
                 break;
             case 'analytics':
                 initAnalytics(mainContentArea, sub);
+                break;
+            case 'assistant':
+                initAssistant(mainContentArea);
                 break;
             case 'settings':
                 initSettings(mainContentArea);

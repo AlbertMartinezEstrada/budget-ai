@@ -50,6 +50,16 @@ dependencies {
     // de xat (ChatClient).
     implementation platform('org.springframework.ai:spring-ai-bom:2.0.4')
     implementation 'org.springframework.ai:spring-ai-starter-model-google-genai'
+    // Els embeddings de Gemini i on es desen: la taula vector_store, amb
+    // l'extensió pgvector. És la cerca de moviments per significat.
+    implementation 'org.springframework.ai:spring-ai-starter-model-google-genai-embedding'
+    implementation 'org.springframework.ai:spring-ai-starter-vector-store-pgvector'
+    // Preguntar als documents: llegir el PDF pàgina a pàgina, i passar al model
+    // els trossos que hi tenen a veure.
+    implementation 'org.springframework.ai:spring-ai-pdf-document-reader'
+    implementation 'org.springframework.ai:spring-ai-vector-store-advisor'
+    // El servidor MCP: altres assistents (Claude Desktop) consulten les despeses.
+    implementation 'org.springframework.ai:spring-ai-starter-mcp-server-webmvc'
     // Guava arriba de rebot, pel client de Google GenAI, i en una versió amb
     // vulnerabilitats conegudes (fins a la 33.7.1). Cap BOM dels que fem servir
     // no la fixa: s'apuja aquí. Quan el client en porti una de bona, sobra.
@@ -83,7 +93,7 @@ tasks.named('jar') {
 
 tasks.named('test') {
     useJUnitPlatform {
-        excludeTags 'integration'
+        excludeTags 'integration', 'evaluation'
     }
     // DockerComposeEnvironmentTest el llegeix: sense declarar-lo, canviar-lo
     // no tornava a executar els tests (Gradle els donava per fets).
@@ -137,6 +147,7 @@ tasks.register('integrationTest', Test) {
     classpath = sourceSets.test.runtimeClasspath
     useJUnitPlatform {
         includeTags 'integration'
+        excludeTags 'evaluation'
     }
     shouldRunAfter tasks.named('test')
 
@@ -146,13 +157,42 @@ tasks.register('integrationTest', Test) {
     inputs.file('init.sql').withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.dir('migrations').withPathSensitivity(PathSensitivity.RELATIVE)
 
-    // A doFirst i no a la configuració: així només es crida Docker quan els
-    // tests s'executen de debò, no cada vegada que Gradle llegeix el fitxer.
+}
+
+// Deu preguntes a l'assistent amb el Gemini de debò. A part, i mai al CI: cal
+// GEMINI_API_KEY, gasta tokens i un model no respon sempre igual.
+tasks.register('evaluationTest', Test) {
+    description = 'Fa deu preguntes a l\'assistent amb Gemini (requereix Docker i GEMINI_API_KEY)'
+    group = 'verification'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform {
+        includeTags 'evaluation'
+    }
+    outputs.upToDateWhen { false }
+    testLogging {
+        events 'passed', 'failed'
+        exceptionFormat 'full'
+    }
+
     doFirst {
-        String floor = dockerApiVersionFloor()
-        if (floor != null) {
-            systemProperty 'api.version', floor
-            logger.lifecycle("Docker exigeix com a mínim l'API $floor; s'hi ajusta el client.")
+        String key = System.getenv('GEMINI_API_KEY')
+        if (!key?.trim()) throw new GradleException('Falta GEMINI_API_KEY: evaluationTest crida Gemini de debò.')
+        // Per l'entorn i no com a propietat: una propietat es veu a la llista de processos.
+        environment 'EVALUATION_GEMINI_API_KEY', key
+    }
+}
+
+// A doFirst i no a la configuració: així només es crida Docker quan els tests
+// s'executen de debò, no cada vegada que Gradle llegeix el fitxer.
+['integrationTest', 'evaluationTest'].each { name ->
+    tasks.named(name) {
+        doFirst {
+            String floor = dockerApiVersionFloor()
+            if (floor != null) {
+                systemProperty 'api.version', floor
+                logger.lifecycle("Docker exigeix com a mínim l'API $floor; s'hi ajusta el client.")
+            }
         }
     }
 }

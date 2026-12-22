@@ -31,9 +31,9 @@ docker compose logs -f backend        # logs
 scripts\backup.bat                    # copia de la base de datos (backup.sh fuera de Windows)
 scripts/migrate.sh                    # aplica las migraciones pendientes (copia antes; --estat para ver cuáles)
 
-cd backend-java && ./gradlew test              # 308 unitarios, sin Docker
-cd backend-java && ./gradlew integrationTest   # 205, requieren Docker
-cd frontend && npm test                        # 142
+cd backend-java && ./gradlew test              # 347 unitarios, sin Docker
+cd backend-java && ./gradlew integrationTest   # 231, requieren Docker
+cd frontend && npm test                        # 143
 cd frontend && npm run test:navegador          # todas las vistas en un navegador (ver abajo)
 ```
 
@@ -377,9 +377,12 @@ Gemini solo puede fijar empresa, categoría y descripción. **El importe, la
 fecha, el tipo y el hash de verificación se conservan siempre del CSV.**
 
 Si devuelve un número de filas distinto del enviado, se descarta la
-clasificación entera. Sin `GEMINI_API_KEY` la importación funciona igual, sin
+clasificación entera. La respuesta llega con Spring AI como una lista del record
+`TransactionClassification`, que no tiene ni importe ni fecha: lo que no está no
+se puede aplicar por error. Si la confianza en la categoría es baja (< 0,6), la
+revisión pide comprobarla (`categoria_dubtosa`, que no se guarda). Sin `GEMINI_API_KEY` la importación funciona igual, sin
 clasificar, y el resto del backend también: sin clave, Spring AI se queda sin
-modelo de chat (`config/ChatModelWithoutKey`) y el asistente dice que no está
+modelo de chat (`config/ModelsWithoutKey`) y el asistente dice que no está
 configurado.
 
 ### 11. Un préstamo no es ni ingreso ni gasto, y cada euro cuenta una vez
@@ -537,6 +540,7 @@ un fichero con un token y hubo que deshacerlo.
 | [ARQUITECTURA.md](ARQUITECTURA.md) | Cómo funciona todo por dentro |
 | [HISTORIAL.md](HISTORIAL.md) | Los fallos corregidos y por qué existen estas reglas |
 | [AUTENTICACION.md](AUTENTICACION.md) | La sesión y sus límites |
+| [MCP.md](MCP.md) | Consultar los gastos desde Claude Desktop |
 | [TESTING.md](TESTING.md) | Qué cubre cada test |
 | [DESPLIEGUE.md](DESPLIEGUE.md) | Ponerla en un servidor con HTTPS, y las copias cifradas |
 | [COPIAS_DE_SEGURIDAD.md](COPIAS_DE_SEGURIDAD.md) | Copias de la base de datos y cómo restaurarlas |

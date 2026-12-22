@@ -577,8 +577,50 @@ de quien lo envía en `deutors`). Son solo de entrada: no se devuelven.
   {"resposta": "funciona"}
   ```
   Sin `GEMINI_API_KEY`, **503** con el mensaje de que falta la clave (en el
-  idioma de `Accept-Language`). Una clave que Google rechaza es un 500 con
-  referencia: el motivo está en el log del backend.
+  idioma de `Accept-Language`). Si Gemini no contesta o rechaza la clave, **502**:
+  el motivo está en el log del backend.
+- `POST /asistente` - Contesta una pregunta sobre los gastos, en el idioma de
+  `Accept-Language`. Solo consulta.
+  ```json
+  {"pregunta": "¿Cuánto gasté en restaurantes en septiembre?"}
+  ```
+  ```json
+  {"resposta": "En septiembre gastaste 84,30 € en restaurantes."}
+  ```
+  Una pregunta vacía o de más de 500 caracteres es un **400**. Sin clave o sin
+  respuesta de Gemini, como `/ia/prova`.
+
+- `GET /gastos/cerca?text=cena con amigos` - Los 10 movimientos más parecidos por
+  significado, de más a menos
+  ```json
+  [{"similitud": 0.78, "moviment": {"id": 12, "empresa": "Restaurante La Tasca", "cost": 42.50}}]
+  ```
+  `moviment` es el movimiento entero, como en `GET /gastos`. Un texto vacío o de
+  más de 200 caracteres es un **400**. Sin clave, 503; si Gemini falla, 502.
+
+- `POST /asistente/propostes` - Propone una categoría para los movimientos que no
+  tienen. **No guarda nada**: `[{"moviment": {…}, "categoria": "Transport", "motiu": "…"}]`.
+  503 sin clave, 502 si Gemini falla
+- `POST /asistente/propostes/confirmar` - Guarda las aprobadas:
+  `[{"id": 12, "categoria": "Transport"}]` → `{"aplicades": 1, "omeses": 0}`. Omite
+  los movimientos que ya tienen categoría; con una categoría que no existe o es un
+  grupo, **400** y no guarda ninguna
+- `GET /documents` - Los documentos a los que se puede preguntar: `[{"nom": "contrato.pdf", "pagines": 3}]`
+- `POST /documents` - Sube un PDF (multipart, campo `file`, máximo 10 MB y 200
+  páginas). Uno con el mismo nombre se sustituye. Un fichero que no es un PDF, con
+  contraseña o escaneado es un **400**.
+- `DELETE /documents?nom=contrato.pdf` - **204**, o 404 si no existe
+- `POST /documents/pregunta` - Responde con lo que dicen los documentos
+  ```json
+  {"pregunta": "¿Qué dice el contrato sobre la baja?"}
+  ```
+  ```json
+  {"resposta": "Hay que avisar 15 días antes.", "fonts": [{"document": "contrato.pdf", "pagina": 2}]}
+  ```
+  Si los documentos no lo dicen, la respuesta lo dice y `fonts` va vacío.
+
+- `POST /mcp` - Servidor MCP (Streamable HTTP) con tres herramientas de lectura. No
+  usa la sesión sino `Authorization: Bearer <MCP_TOKEN>`. Ver [MCP.md](../MCP.md).
 
 ---
 

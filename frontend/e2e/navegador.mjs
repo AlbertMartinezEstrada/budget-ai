@@ -56,6 +56,7 @@ const VIEWS = [
     { view: 'analytics' },
     { view: 'analytics/presupuesto' },
     { view: 'analytics/decisiones' },
+    { view: 'assistant' },
     { view: 'settings' }
 ];
 
@@ -528,6 +529,15 @@ async function checkPossibleRepeats() {
         name: 'marc.csv', mimeType: 'text/csv',
         buffer: Buffer.from('Fecha;Concepto;Importe\n02/03/2026;COMPRA BOTIGA 118;-45,67 EUR\n03/03/2026;FORN;-3,20 EUR\n')
     };
+    // Sense clau no hi ha IA: la resposta es completa amb el que hi posaria
+    // quan no n'està segura, per veure com ho ensenya la revisió.
+    await page.route(url => url.pathname.endsWith('/upload-csv'), async (route) => {
+        const response = await route.fetch();
+        const body = await response.json();
+        const bakery = body.data?.find(line => Number(line.cost) === 3.2);
+        if (bakery) Object.assign(bakery, { categoria: 'Menjar i supermercat', categoria_dubtosa: true });
+        await route.fulfill({ response, json: body });
+    }, { times: 1 });
     if (await uploadSampleStatement(statement) !== 'revisió') {
         fail('l\'extracte de març no arriba a la revisió');
         return;
@@ -542,6 +552,10 @@ async function checkPossibleRepeats() {
         await page.screenshot({ path: path.join(RESULTS_DIR, `upload-${theme}-repetit.png`) });
     }
     await setTheme('light');
+    const bakery = page.locator(`#review-body tr[data-index="${await reviewRowOf(/3[.,]20/)}"]`);
+    if (await bakery.locator('.doubtful-category').count() !== 1) fail('la revisió no avisa d\'una categoria que la IA no té clara');
+    await bakery.locator('select[name="categoria"]').selectOption({ index: 1 });
+    if (await bakery.locator('.doubtful-category').count() !== 0) fail('en triar la categoria, l\'avís del dubte no desapareix');
     await row.locator('input[name="inclos"]').check();
     await page.click('#confirm-review');
     await page.waitForFunction(() => /✅/.test(document.getElementById('upload-status')?.textContent || ''), null, { timeout: 30000 });
@@ -632,6 +646,150 @@ if (firstImport) {
     await checkMonthTotals();
     await checkPossibleRepeats();
 }
+
+/** Categories proposades: es pot treure i canviar cada una, i només s'envien les marcades. */
+async function checkProposals() {
+    const headers = { 'Access-Control-Allow-Origin': FRONTEND_URL, 'Access-Control-Allow-Credentials': 'true' };
+    const proposal = (id, company, type, category) => ({
+        moviment: { id, data: '2026-09-03', type, cost: 42.5, empresa: company }, categoria: category, motiu: 'Ho dius <i>sempre</i>'
+    });
+    let confirmed = null;
+    await page.route(url => url.pathname.endsWith('/asistente/propostes'), route => route.fulfill({
+        json: [proposal(1, 'La <i>Tasca</i>', 'EXPENSE', 'Menjar i supermercat'), proposal(2, 'Botiga', 'INCOME', 'Menjar i supermercat')], headers
+    }));
+    await page.route(url => url.pathname.endsWith('/asistente/propostes/confirmar'), async (route) => {
+        if (route.request().method() === 'OPTIONS') return route.continue();
+        confirmed = route.request().postDataJSON();
+        return route.fulfill({ json: { aplicades: 1, omeses: 0 }, headers });
+    });
+    await page.click('#proposals-ask');
+    const rows = page.locator('[data-proposal]');
+    await rows.first().waitFor({ timeout: 5000 }).catch(() => fail('les propostes no surten'));
+    if (await rows.locator('i').count()) fail("una proposta s'interpreta com a HTML");
+    for (const row of await rows.all()) {
+        // La segona és una devolució: un ingrés amb categoria de despesa.
+        if (await row.locator('select').inputValue() !== 'Menjar i supermercat') fail('la categoria proposada no surt triada');
+    }
+    for (const theme of ['light', 'dark']) {
+        await setTheme(theme);
+        for (const problem of await page.evaluate(lowContrastTexts)) fail(`poc contrast (${theme}): ${problem}`);
+    }
+    await setTheme('light');
+    await page.locator('#assistant-proposals').screenshot({ path: path.join(RESULTS_DIR, 'assistant-propostes.png') });
+    await rows.nth(1).locator('input').uncheck();
+    const other = await rows.first().locator('select option').first().getAttribute('value');
+    await rows.first().locator('select').selectOption(other);
+    await page.click('#proposals-form button[type="submit"]');
+    await page.waitForFunction(() => document.getElementById('proposals-form').hidden, null, { timeout: 5000 })
+        .catch(() => fail('després de desar, les propostes es queden'));
+    if (JSON.stringify(confirmed) !== JSON.stringify([{ id: 1, categoria: other }])) {
+        fail(`en desar les propostes s'envia: ${JSON.stringify(confirmed)}`);
+    }
+}
+
+/**
+ * L'assistent. Aquí no hi ha clau de Gemini, així que la resposta es posa a mà:
+ * el que es mira és la pantalla. La pregunta ha d'arribar en l'idioma triat, i
+ * el text de la resposta no s'ha d'interpretar com a HTML.
+ */
+async function checkAssistant() {
+    currentStep = 'assistent';
+    await openView('assistant', 'light');
+    const asked = [];
+    await page.route(url => url.pathname.endsWith('/asistente'), async (route) => {
+        asked.push(route.request().postDataJSON().pregunta);
+        await route.fulfill({
+            json: { resposta: 'Has gastat 84,30 € en <b>Restaurants</b>.' },
+            headers: { 'Access-Control-Allow-Origin': FRONTEND_URL, 'Access-Control-Allow-Credentials': 'true' }
+        });
+    });
+    await page.fill('#assistant-question', 'Quant he gastat en restaurants?');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => /84,30/.test(document.getElementById('assistant-log').textContent), null, { timeout: 5000 })
+        .catch(() => fail('la resposta de l\'assistent no surt'));
+    if (await page.locator('#assistant-log b').count()) fail('la resposta de l\'assistent s\'interpreta com a HTML');
+    if (await page.inputValue('#assistant-question')) fail('després de la resposta, la pregunta es queda escrita');
+
+    await checkProposals();
+
+    // Els documents: sense clau no se'n pot desar cap de debò.
+    const contract = 'contracte <b>gimnàs</b>.pdf';
+    let stored = [];
+    const cors = { 'Access-Control-Allow-Origin': FRONTEND_URL, 'Access-Control-Allow-Credentials': 'true' };
+    await page.route(url => url.pathname.endsWith('/documents'), async (route) => {
+        const method = route.request().method();
+        if (method === 'POST') stored = [{ nom: contract, pagines: 3 }];
+        if (method === 'DELETE') stored = new URL(route.request().url()).searchParams.get('nom') === contract ? [] : stored;
+        if (method === 'DELETE') return route.fulfill({ status: 204, headers: cors });
+        return method === 'OPTIONS' ? route.continue() : route.fulfill({ json: method === 'POST' ? stored[0] : stored, headers: cors });
+    });
+    await page.route(url => url.pathname.endsWith('/documents/pregunta'), route => route.fulfill({
+        json: { resposta: "Amb 15 dies d'avís.", fonts: [{ document: contract, pagina: 2 }] }, headers: cors
+    }));
+    await page.setInputFiles('#documents-file', { name: 'contracte.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') });
+    await page.click('#documents-upload button');
+    await page.locator('[data-delete-document]').waitFor({ timeout: 5000 }).catch(() => fail('el document pujat no surt a la llista'));
+    await page.fill('#documents-question', 'Com em dono de baixa?');
+    await page.keyboard.press('Enter');
+    const source = page.locator('#documents-log .answer-note');
+    await source.waitFor({ timeout: 5000 }).catch(() => fail('la resposta no diu de quin document surt'));
+    if (!(await source.textContent()).includes(contract)) fail('la font no surt tal com es diu el document');
+    if (await page.locator('#assistant-documents b').count()) fail("el nom d'un document s'interpreta com a HTML");
+
+    await page.click('[data-example]');
+    await page.waitForFunction(() => document.querySelectorAll('#assistant-log .answer').length === 2, null, { timeout: 5000 });
+    await waitForQuietNetwork();
+    if (asked.length !== 2 || asked[0] !== 'Quant he gastat en restaurants?') fail(`a l'assistent li arriba: ${JSON.stringify(asked)}`);
+    for (const theme of ['light', 'dark']) {
+        await setTheme(theme);
+        for (const problem of await page.evaluate(lowContrastTexts)) fail(`poc contrast (${theme}): ${problem}`);
+        await page.screenshot({ path: path.join(RESULTS_DIR, `assistant-${theme}-resposta.png`), fullPage: true });
+    }
+    // La confirmació l'accepta el page.on('dialog') de dalt.
+    await page.click('[data-delete-document]');
+    await page.waitForFunction(() => !document.querySelector('[data-delete-document]'), null, { timeout: 5000 })
+        .catch(() => fail('el document tret continua a la llista'));
+    await setTheme('light');
+    await page.unrouteAll({ behavior: 'wait' });
+}
+await checkAssistant();
+
+/** La cerca per significat, amb la resposta posada a mà pel mateix motiu que la de l'assistent. */
+async function checkSemanticSearch() {
+    currentStep = 'cerca per significat';
+    await openView('transactions', 'light');
+    const searched = [];
+    await page.route(url => url.pathname.endsWith('/gastos/cerca'), async (route) => {
+        const text = new URL(route.request().url()).searchParams.get('text');
+        searched.push(text);
+        await route.fulfill({
+            json: text === 'res' ? [] : [{ similitud: 0.8, moviment: {
+                id: 1, data: '2026-09-03', type: 'EXPENSE', cost: 42.5, empresa: 'La <i>Tasca</i>', categoria: 'Bars i restaurants'
+            } }],
+            headers: { 'Access-Control-Allow-Origin': FRONTEND_URL, 'Access-Control-Allow-Credentials': 'true' }
+        });
+    });
+    const results = page.locator('#semantic-search-results');
+    await page.fill('#semantic-search-text', 'sopar & amics');
+    await page.keyboard.press('Enter');
+    await results.locator('li').waitFor({ timeout: 5000 }).catch(() => fail('la cerca no ensenya res'));
+    if (!/La <i>Tasca<\/i>/.test(await results.textContent())) fail('el nom de l\'empresa s\'interpreta com a HTML');
+    if (searched[0] !== 'sopar & amics') fail(`a la cerca li arriba «${searched[0]}»`);
+    for (const theme of ['light', 'dark']) {
+        await setTheme(theme);
+        for (const problem of await page.evaluate(lowContrastTexts)) fail(`poc contrast (${theme}): ${problem}`);
+        await page.screenshot({ path: path.join(RESULTS_DIR, `transactions-${theme}-cerca.png`) });
+    }
+    await setTheme('light');
+    await page.fill('#semantic-search-text', 'res');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => document.querySelector('#semantic-search-results p'), null, { timeout: 5000 })
+        .catch(() => fail('sense resultats, la cerca no ho diu'));
+    await page.fill('#semantic-search-text', '');
+    if ((await results.textContent()).trim()) fail('en buidar la cerca, els resultats es queden');
+    await page.unrouteAll({ behavior: 'wait' });
+}
+await checkSemanticSearch();
 
 // ---- Totes les vistes, en clar i en fosc ----
 for (const theme of ['light', 'dark']) {

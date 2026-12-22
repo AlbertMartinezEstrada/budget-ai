@@ -40,6 +40,11 @@ test('Caddy envia la mateixa política i les mateixes capçaleres que index.js',
     }
 });
 
+test('en producció el servidor MCP no surt a internet', () => {
+    const blocked = caddyfile.indexOf('handle /api/mcp*');
+    assert.ok(blocked > 0 && blocked < caddyfile.indexOf('handle_path /api/*'), 'falta tancar /api/mcp al Caddyfile');
+});
+
 test('en producció només Caddy té ports oberts', () => {
     assert.doesNotMatch(serviceBlock('db'), /^\s+ports:/m);
     assert.doesNotMatch(serviceBlock('backend'), /^\s+ports:/m);

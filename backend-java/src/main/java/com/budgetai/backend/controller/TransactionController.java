@@ -24,10 +24,12 @@ import com.budgetai.backend.service.RepeatedTransactionService;
 import com.budgetai.backend.service.SharedExpenseService;
 import com.budgetai.backend.service.TransactionHasher;
 import com.budgetai.backend.service.TransactionPartService;
+import com.budgetai.backend.service.TransactionsChanged;
 import com.budgetai.backend.service.InvalidInputException;
 import com.budgetai.backend.service.NotFoundException;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import jakarta.persistence.criteria.JoinType;
@@ -89,6 +91,10 @@ public class TransactionController {
 
     @Autowired
     private DebtService debtService;
+
+    /** Avisa la cerca per significat (TransactionIndexer) que hi ha moviments nous o canviats. */
+    @Autowired
+    private ApplicationEventPublisher eventPublisher;
 
     @Autowired
     private TransactionPartService transactionPartService;
@@ -362,6 +368,7 @@ public class TransactionController {
         Transaction saved = transactionRepository.save(transaction);
         if (!parts.isEmpty()) transactionPartService.store(saved, parts);
         Transaction joined = absorbOtherLeg(saved);
+        eventPublisher.publishEvent(new TransactionsChanged());
 
         return ResponseEntity.ok(Map.of(
                 "status", "success",
@@ -493,6 +500,8 @@ public class TransactionController {
         // aplica el saldo nou al compte que toqui ara, i al de l'altre costat.
         linkAndApplyToBalance(existing, existing.getAccount());
         transactionRepository.save(existing);
+
+        eventPublisher.publishEvent(new TransactionsChanged());
 
         // Només si ara és traspàs a un altre compte que abans: si ja ho era,
         // l'altra pota ja es va ajuntar o reconèixer, i un moviment igual que
@@ -650,6 +659,7 @@ public class TransactionController {
         internalTransfers.link(outgoing, outgoing.getAccount(), incoming.getAccount());
         internalTransfers.applyToCounterpart(outgoing);
         transactionRepository.save(outgoing);
+        eventPublisher.publishEvent(new TransactionsChanged());
 
         return ResponseEntity.ok(Map.of(
                 "status", "success",
@@ -676,6 +686,7 @@ public class TransactionController {
 
         revertFromBalance(transaction);
         transactionRepository.delete(transaction);
+        eventPublisher.publishEvent(new TransactionsChanged());
 
         return ResponseEntity.ok(Map.of(
                 "status", "success",
@@ -772,6 +783,7 @@ public class TransactionController {
             }
 
             transactionRepository.saveAll(toPersist);
+            eventPublisher.publishEvent(new TransactionsChanged());
             partsByTransaction.forEach(transactionPartService::store);
 
             // Una regla pot marcar com a traspàs una línia l'altra pota de la

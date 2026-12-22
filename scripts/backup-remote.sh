@@ -111,7 +111,7 @@ check_copy() {
     # La mateixa imatge que la base de dades de debò: una altra podria no tenir
     # les extensions que la còpia necessita.
     local image
-    image="$(docker inspect -f '{{.Config.Image}}' budget_db 2> /dev/null || echo postgres:17)"
+    image="$(docker inspect -f '{{.Config.Image}}' budget_db 2> /dev/null || echo pgvector/pgvector:pg17)"
     docker run -d --name "$check_container" --network none \
         -e POSTGRES_USER=comprova -e POSTGRES_DB=comprova -e POSTGRES_HOST_AUTH_METHOD=trust "$image" > /dev/null
     local attempt

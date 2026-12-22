@@ -182,6 +182,16 @@ class JsonContractTest {
     }
 
     @Test
+    @DisplayName("Transaction: categoria_dubtosa surt per a la revisió, i no es llegeix de la petició")
+    void doubtfulCategoryKey() throws Exception {
+        Transaction transaction = new Transaction();
+        transaction.setDoubtfulCategory(true);
+
+        assertThat(mapper.valueToTree(transaction).get("categoria_dubtosa").asBoolean()).isTrue();
+        assertThat(mapper.readValue("{\"categoria_dubtosa\":true}", Transaction.class).getDoubtfulCategory()).isNull();
+    }
+
+    @Test
     @DisplayName("Transaction: el rebut del deute que paga surt i es llegeix com a deute_rebut")
     void transactionDebtReceipt() throws Exception {
         Transaction transaction = new Transaction();

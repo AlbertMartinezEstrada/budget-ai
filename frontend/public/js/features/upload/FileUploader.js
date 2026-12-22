@@ -617,7 +617,10 @@ export async function initUpload(container) {
                         ? `<span class="badge badge-secondary" title="${t('upload.split-title')}">${escapeHtml(t('transactions.split-in', { count: transaction.parts.length }))}</span>`
                         : `<select class="input input-sm w-full" name="categoria" ${needsReview ? 'required' : ''}>
                                ${unknownOption}${options}
-                           </select>`}
+                           </select>
+                           ${isDoubtful(transaction)
+                               ? `<div class="doubtful-category text-sm text-warning-dark mt-1">${t('upload.doubtful-category')}</div>`
+                               : ''}`}
                 </td>
                 <td class="text-right ${style.classe}" style="white-space: nowrap;">
                     ${style.signe}${formatCurrency(transaction.cost)}
@@ -691,6 +694,14 @@ export async function initUpload(container) {
                 </select>`;
     }
 
+    /**
+     * Si la IA no estava segura de la categoria i encara no l'ha tocada ningú.
+     * Una que no és a la llista ja es demana triar-la, i una fila descartada o
+     * dividida no en porta.
+     */
+    const isDoubtful = (transaction) => Boolean(transaction.categoria_dubtosa)
+        && transaction.inclos && !isSplit(transaction) && leafNames.has(transaction.categoria);
+
     /** Si la fila s'assembla a un moviment ja desat, a quin: per això surt desmarcada. */
     function repeatedLine(transaction) {
         const stored = transaction.possible_repetit;
@@ -741,6 +752,7 @@ export async function initUpload(container) {
         const chosen = currentReviewData.filter(transaction => transaction.inclos);
         const hidden = currentReviewData.length - visibleRows().length;
         const repeated = currentReviewData.filter(transaction => transaction.possible_repetit && !transaction.inclos).length;
+        const doubtful = currentReviewData.filter(isDoubtful).length;
 
         // Els dos costats van separats: sumar-los en una sola xifra restaria
         // els ingressos de les despeses i no voldria dir res.
@@ -756,6 +768,7 @@ export async function initUpload(container) {
             t('upload.summary-spent', { amount: formatCurrency(spent) }),
             ...(earned > 0 ? [t('upload.summary-earned', { amount: formatCurrency(earned) })] : []),
             ...(repeated > 0 ? [t('upload.summary-repeated', { count: repeated })] : []),
+            ...(doubtful > 0 ? [t('upload.summary-doubtful', { count: doubtful })] : []),
             ...(hidden > 0 ? [t('upload.summary-hidden', { count: hidden })] : [])
         ].join(' · ');
 
@@ -781,11 +794,15 @@ export async function initUpload(container) {
 
         if (event.target.name === 'categoria') {
             record.categoria = event.target.value;
+            // Triada per l'usuari: ja no és cap dubte de la IA.
+            record.categoria_dubtosa = false;
+            row.querySelector('.doubtful-category')?.remove();
             // La fila deixa d'estar marcada en triar-li categoria. Sense això
             // seguia en vermell fins al següent repintat i semblava que la
             // selecció no s'hagués desat.
             row.classList.toggle('row-needs-review', !record.categoria);
             event.target.required = !record.categoria;
+            updateSummary();
         }
 
         if (event.target.name === 'type') {
