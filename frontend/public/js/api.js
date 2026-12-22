@@ -732,6 +732,14 @@ export async function joinTransfer(outgoingId, incomingId) {
     return handleResponse(response);
 }
 
+// ============ POSSIBLES REPETITS ============
+// Parells de moviments del mateix compte que podrien ser el mateix desat dues
+// vegades. Només es proposen: quin sobra ho diu l'usuari, esborrant-lo.
+export async function getPossibleRepeats() {
+    const response = await apiFetch('/gastos/possibles-repetits');
+    return handleResponse(response);
+}
+
 // ============ DEUTES I PRÉSTECS ============
 // Cada deute arriba amb el que s'ha retornat, el que queda i el calendari amb
 // l'estat de cada pagament: el backend ho calcula a partir dels moviments

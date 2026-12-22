@@ -254,6 +254,26 @@ la otra pata sin marcar se junta sola.
 
 ---
 
+## ≈ **Posibles repetidos** (`/gastos/possibles-repetits`)
+
+- `GET /gastos/possibles-repetits` - Pares de movimientos de la misma cuenta que
+  podrían ser el mismo guardado dos veces, los más recientes primero. Solo los
+  propone; el que sobra se borra con `DELETE /gastos/{id}`.
+  ```json
+  [{"compte": "Compte Principal", "type": "EXPENSE", "import": 32.50,
+    "moviments": [
+      {"id": 7, "data": "2026-10-02", "descripcio": "Ca la Maria", "categoria": "Altres",
+       "manual": true, "dividit": false, "deute": false},
+      {"id": 9, "data": "2026-10-03", "descripcio": "TPV 0231 RESTAURACIO", "categoria": "Altres",
+       "manual": false, "dividit": false, "deute": false}]}]
+  ```
+
+En la revisión de `POST /upload-csv`, una línea que se parece a un movimiento ya
+guardado trae `possible_repetit` (`null` si no): `{"id", "data", "descripcio",
+"manual"}`. No se guarda ni se lee al confirmar.
+
+---
+
 ## 🤝 **Deudas y préstamos** (`/debts`)
 
 Lo devuelto no se guarda: sale de los movimientos con `deute_id`. Cada deuda

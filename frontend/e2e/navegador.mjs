@@ -297,11 +297,11 @@ await waitForQuietNetwork();
  * dos. L'avís el diu el backend, i ha de ser en l'idioma de la pantalla: és la
  * prova que la capçalera Accept-Language hi arriba.
  */
-async function uploadSampleStatement() {
+async function uploadSampleStatement(statement = SAMPLE_STATEMENT) {
     await openView('upload', 'light');
     // El camp de fitxer està amagat sota la zona d'arrossegar: n'hi ha prou que hi
     // sigui. La vista el connecta quan ha carregat els comptes (openView ho espera).
-    await page.setInputFiles('#file-input', SAMPLE_STATEMENT);
+    await page.setInputFiles('#file-input', statement);
     await page.waitForSelector('#upload-btn:not([disabled])');
     const [response] = await Promise.all([
         page.waitForResponse(candidate => candidate.url().endsWith('/upload-csv'), { timeout: 30000 }),
@@ -505,6 +505,64 @@ async function settleDinnerByHand() {
 }
 
 /**
+ * Un regal apuntat a mà que després surt a l'extracte: la revisió el porta
+ * desmarcat i diu per què. Si s'importa igualment, Transaccions avisa que hi és
+ * dues vegades, i esborrar-ne un treu l'avís.
+ */
+async function checkPossibleRepeats() {
+    currentStep = 'repetits · revisió';
+    await openView('transactions', 'light');
+    await page.click('#add-transaction-btn');
+    await page.waitForSelector('#transaction-modal:not(.hidden)');
+    await page.fill('#new-amount', '45.67');
+    await page.fill('#new-date', '2026-03-01');
+    await page.fill('#new-company', 'Regal');
+    await page.click('#transaction-form button[type="submit"]');
+    await page.waitForSelector('#transaction-modal', { state: 'hidden' });
+    await waitForQuietNetwork();
+
+    const statement = {
+        name: 'marc.csv', mimeType: 'text/csv',
+        buffer: Buffer.from('Fecha;Concepto;Importe\n02/03/2026;COMPRA BOTIGA 118;-45,67 EUR\n03/03/2026;FORN;-3,20 EUR\n')
+    };
+    if (await uploadSampleStatement(statement) !== 'revisió') {
+        fail('l\'extracte de març no arriba a la revisió');
+        return;
+    }
+    const gift = await reviewRowOf(/45[.,]67/);
+    const row = page.locator(`#review-body tr[data-index="${gift}"]`);
+    if (await row.locator('input[name="inclos"]').isChecked()) fail('el que ja s\'havia apuntat a mà surt marcat per importar');
+    if (!/Regal/.test(await row.textContent())) fail('la revisió no diu a quin moviment s\'assembla');
+    for (const theme of ['light', 'dark']) {
+        await setTheme(theme);
+        for (const problem of await page.evaluate(lowContrastTexts)) fail(`poc contrast (${theme}): ${problem}`);
+        await page.screenshot({ path: path.join(RESULTS_DIR, `upload-${theme}-repetit.png`) });
+    }
+    await setTheme('light');
+    await row.locator('input[name="inclos"]').check();
+    await page.click('#confirm-review');
+    await page.waitForFunction(() => /✅/.test(document.getElementById('upload-status')?.textContent || ''), null, { timeout: 30000 });
+
+    currentStep = 'repetits · avís';
+    await openView('transactions', 'light');
+    await page.waitForSelector('#possible-repeats:not(.hidden)');
+    await page.click('#possible-repeats [data-action="toggle-repeats"]');
+    for (const theme of ['light', 'dark']) {
+        await setTheme(theme);
+        for (const problem of await page.evaluate(lowContrastTexts)) fail(`poc contrast (${theme}): ${problem}`);
+        await page.screenshot({ path: path.join(RESULTS_DIR, `transactions-${theme}-repetits.png`) });
+    }
+    await setTheme('light');
+    const before = Number(await page.textContent('#transaction-count'));
+    // El primer del parell és el més antic: el que s'havia apuntat a mà.
+    await page.locator('#possible-repeats [data-action="delete-repeat"]').first().click();
+    await page.waitForSelector('#possible-repeats', { state: 'hidden' });
+    await waitForQuietNetwork();
+    const after = Number(await page.textContent('#transaction-count'));
+    if (after !== before - 1) fail(`en esborrar el repetit n'hi ha ${after}; n'hi havia ${before}`);
+}
+
+/**
  * El resum de dalt de Pressupost, el febrer de l'extracte: el total gastat són
  * les quatre despeses i la meva part del sopar (8 €, no 32 €), 246,79 €.
  */
@@ -569,6 +627,7 @@ if (firstImport) {
     await settleDinnerByHand();
     currentStep = 'pressupost · resum del mes';
     await checkMonthTotals();
+    await checkPossibleRepeats();
 }
 
 // ---- Totes les vistes, en clar i en fosc ----

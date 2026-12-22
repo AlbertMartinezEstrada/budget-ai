@@ -31,9 +31,9 @@ docker compose logs -f backend        # logs
 scripts\backup.bat                    # copia de la base de datos (backup.sh fuera de Windows)
 scripts/migrate.sh                    # aplica las migraciones pendientes (copia antes; --estat para ver cuáles)
 
-cd backend-java && ./gradlew test              # 298 unitarios, sin Docker
-cd backend-java && ./gradlew integrationTest   # 195, requieren Docker
-cd frontend && npm test                        # 133
+cd backend-java && ./gradlew test              # 307 unitarios, sin Docker
+cd backend-java && ./gradlew integrationTest   # 205, requieren Docker
+cd frontend && npm test                        # 138
 cd frontend && npm run test:navegador          # todas las vistas en un navegador (ver abajo)
 ```
 
@@ -325,6 +325,15 @@ descuentan `spentIn` e `incomeIn`.
 La identidad de un movimiento importado es **hash + cuenta**, no solo el hash: un
 traspaso deja el mismo importe el mismo día en dos extractos y la segunda pata se
 descartaba como duplicada.
+
+Lo que el hash no ve lo propone `RepeatedTransactionService`: un gasto apuntado a
+mano (o generado por un recurrente) que luego llega en el extracto (misma cuenta,
+importe y tipo, ±3 días) y el mismo extracto bajado en otro formato. En la
+revisión la línea sale desmarcada y dice a cuál se parece (`possible_repetit`,
+solo de lectura); los ya guardados salen en Transacciones
+(`GET /gastos/possibles-repetits`). **Nunca se borra ni se descarta solo**: dos
+cafés del mismo precio pueden ser dos cafés. Dos líneas iguales del mismo fichero
+son dos movimientos de verdad y no se avisan.
 
 ### 9. Cada banco exporta a su manera
 

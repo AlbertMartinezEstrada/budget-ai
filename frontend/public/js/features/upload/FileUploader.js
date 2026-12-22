@@ -38,7 +38,7 @@ export async function initUpload(container) {
                 <input type="file" id="file-input" accept=".csv" class="file-input">
                 <label for="file-input" class="file-label">
                     <span class="material-symbols-outlined" style="font-size: 3rem; color: var(--text-secondary);">csv</span>
-                    <span class="mt-2 text-sm text-gray-500">${t('upload.drop')}</span>
+                    <span class="mt-2 text-sm text-gray-600 dark:text-slate-300">${t('upload.drop')}</span>
                 </label>
                 <button id="upload-btn" class="btn btn-primary mt-4" disabled>${t('upload.analyse')}</button>
             </div>
@@ -522,9 +522,10 @@ export async function initUpload(container) {
                 // Tot entra marcat: el cas normal és importar-ho sencer i
                 // descartar-ne quatre, no al revés. Menys l'altra pota d'un
                 // traspàs ja desat: tornar-la a importar mouria el saldo dues vegades.
+                // I menys el que sembla que ja hi és, apuntat a mà abans d'importar.
                 currentReviewData = result.data.map(transaction => ({
                     ...transaction,
-                    inclos: !transaction.traspas_registrat
+                    inclos: !transaction.traspas_registrat && !transaction.possible_repetit
                 }));
                 document.getElementById('review-search').value = '';
                 renderReviewTable();
@@ -591,8 +592,7 @@ export async function initUpload(container) {
             const style = TYPES[type];
 
             return `
-            <tr data-index="${index}" class="${needsReview ? 'row-needs-review' : ''}"
-                style="${transaction.inclos ? '' : 'opacity: 0.45;'}">
+            <tr data-index="${index}" class="${needsReview ? 'row-needs-review' : ''} ${transaction.inclos ? '' : 'row-discarded'}">
                 <td>
                     <input type="checkbox" name="inclos" ${transaction.inclos ? 'checked' : ''}
                            title="${t('upload.include-title')}">
@@ -607,6 +607,7 @@ export async function initUpload(container) {
                 </td>
                 <td>
                     <input type="text" class="input input-sm w-full" value="${escapeHtml(transaction.empresa || '')}" name="empresa">
+                    ${repeatedLine(transaction)}
                     ${transferCell(transaction)}
                     ${sharedLine(transaction)}
                     ${debtLine(transaction)}
@@ -680,7 +681,7 @@ export async function initUpload(container) {
     function transferCell(transaction) {
         if (transaction.traspas_registrat) {
             const from = accountsById.get(transaction.compte_contrapart_id)?.nom || t('transfers.another-account');
-            return `<div class="text-sm text-muted mt-1" title="${t('upload.registered-title')}">
+            return `<div class="row-reason text-sm text-muted mt-1" title="${t('upload.registered-title')}">
                         ${escapeHtml(t('upload.registered', { account: from }))}
                     </div>`;
         }
@@ -688,6 +689,16 @@ export async function initUpload(container) {
                         title="${t('upload.transfer-title')}">
                     ${counterpartOptions(accounts, importAccount()?.id, transaction.compte_contrapart_id)}
                 </select>`;
+    }
+
+    /** Si la fila s'assembla a un moviment ja desat, a quin: per això surt desmarcada. */
+    function repeatedLine(transaction) {
+        const stored = transaction.possible_repetit;
+        if (!stored) return '';
+        const key = stored.manual ? 'upload.repeated-manual' : 'upload.repeated-imported';
+        return `<div class="row-reason text-sm text-warning-dark mt-1">
+                    ${escapeHtml(t(key, { date: formatDate(stored.data), description: stored.descripcio }))}
+                </div>`;
     }
 
     /** Una part, sota el seu moviment. Sense data-index: no és cap fila editable. */
@@ -729,6 +740,7 @@ export async function initUpload(container) {
     function updateSummary() {
         const chosen = currentReviewData.filter(transaction => transaction.inclos);
         const hidden = currentReviewData.length - visibleRows().length;
+        const repeated = currentReviewData.filter(transaction => transaction.possible_repetit && !transaction.inclos).length;
 
         // Els dos costats van separats: sumar-los en una sola xifra restaria
         // els ingressos de les despeses i no voldria dir res.
@@ -743,6 +755,7 @@ export async function initUpload(container) {
             t('upload.summary-selected', { chosen: chosen.length, total: currentReviewData.length }),
             t('upload.summary-spent', { amount: formatCurrency(spent) }),
             ...(earned > 0 ? [t('upload.summary-earned', { amount: formatCurrency(earned) })] : []),
+            ...(repeated > 0 ? [t('upload.summary-repeated', { count: repeated })] : []),
             ...(hidden > 0 ? [t('upload.summary-hidden', { count: hidden })] : [])
         ].join(' · ');
 
@@ -821,7 +834,7 @@ export async function initUpload(container) {
         currentReviewData[row.dataset.index].inclos = event.target.checked;
         // No es repinta la taula sencera: només canvia aquesta fila, i
         // repintar-la mouria l'scroll de l'usuari a dalt de tot.
-        row.style.opacity = event.target.checked ? '' : '0.45';
+        row.classList.toggle('row-discarded', !event.target.checked);
         updateSummary();
     });
 

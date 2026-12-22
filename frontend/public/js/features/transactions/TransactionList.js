@@ -8,6 +8,7 @@ import { counterpartOptions, savingsCategoryHint, transferCounts, transferLabel 
 import { hasReceiptsToChoose, receiptOptions } from '../../debtReceipts.js';
 import { debtDisplayName, debtOptionLabel, suggestedDebtCategory } from '../../debtLinks.js';
 import { setUpUnmarkedTransfers } from './UnmarkedTransfers.js';
+import { setUpPossibleRepeats } from './PossibleRepeats.js';
 import { setUpSplitEditor } from './SplitEditor.js';
 import { setUpSharedExpenseEditor, setUpRepaymentPicker } from './SharedExpenseEditor.js';
 import { canShare, canRepay, repaymentCandidates, openSharedExpenseDebts } from '../../sharedExpense.js';
@@ -45,6 +46,7 @@ let openSharer = () => {};
 let openRepaymentPicker = () => {};
 // I per tornar a buscar els traspassos sense marcar després de desar.
 let refreshUnmarkedTransfers = async () => {};
+let refreshPossibleRepeats = async () => {};
 
 const isSplit = (transaction) => (transaction.parts || []).length > 0;
 
@@ -98,6 +100,7 @@ export async function initTransactions(container) {
         </div>
 
         <div id="unmarked-transfers" class="card mb-4 p-4 hidden border-l-4 border-amber-400"></div>
+        <div id="possible-repeats" class="card mb-4 p-4 hidden border-l-4 border-amber-400"></div>
 
         <div class="card">
             <div class="card-header">
@@ -280,9 +283,18 @@ export async function initTransactions(container) {
     document.getElementById('transactions-body').addEventListener('click', handleRowAction);
 
     refreshUnmarkedTransfers = setUpUnmarkedTransfers(document.getElementById('unmarked-transfers'), {
-        onJoined: loadData
+        onJoined: async () => {
+            await loadData();
+            await refreshPossibleRepeats();
+        }
     });
-    refreshUnmarkedTransfers();
+    refreshPossibleRepeats = setUpPossibleRepeats(document.getElementById('possible-repeats'), {
+        onDeleted: async () => {
+            await loadData();
+            await refreshNotices();
+        }
+    });
+    refreshNotices();
 
     setUpManualEntry(categories, companies, debts);
     // Aquí les parts es desen de seguida, i la llista es torna a carregar
@@ -402,6 +414,7 @@ async function handleRowAction(event) {
     try {
         await deleteTransaction(id);
         await loadData();
+        await refreshNotices();
     } catch (error) {
         alert(error.message || t('transactions.delete-failed'));
         button.disabled = false;
@@ -641,7 +654,8 @@ function setUpManualEntry(categories, companies, debts) {
             // Els rebuts del desplegable han canviat d'estat amb aquest pagament.
             await refreshDebts();
             // Marcar un traspàs pot haver resolt un parell, o desar-ne un de nou.
-            await refreshUnmarkedTransfers();
+            // I el que s'acaba d'apuntar pot ser un que ja hi era.
+            await refreshNotices();
         } catch (failure) {
             error.textContent = failure.message || t('transactions.save-failed');
             error.classList.remove('hidden');
@@ -651,6 +665,11 @@ function setUpManualEntry(categories, companies, debts) {
             submitButton.disabled = false;
         }
     });
+}
+
+/** Els dos avisos de dalt: traspassos sense marcar i moviments repetits. */
+async function refreshNotices() {
+    await Promise.all([refreshUnmarkedTransfers(), refreshPossibleRepeats()]);
 }
 
 /** Torna a llegir els deutes: el calendari de cadascun depèn dels pagaments. */

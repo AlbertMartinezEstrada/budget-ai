@@ -470,6 +470,12 @@ guardado como traspaso». Cada traspaso reconoce como mucho una línea: dos
 traspasos iguales el mismo día son dos. Da igual qué extracto se importe
 primero: el que llega antes crea el traspaso, y el otro lo reconoce.
 
+**Lo apuntado a mano también se reconoce.** Un gasto escrito a mano no tiene hash,
+así que el extracto lo volvía a traer entero. Ahora la línea que coincide con un
+movimiento de la cuenta (importe, tipo y ±3 días) sale desmarcada, con «se parece
+a…», y los pares ya guardados se listan en Transacciones para borrar el que sobra
+(`RepeatedTransactionService`). Es una propuesta: decide el usuario.
+
 **Las reglas de importación lo hacen solas**: una regla puede decir «es un
 traspaso a la cuenta X» (`compte_traspas_id`). Si apunta a la cuenta del mismo
 extracto, se ignora: «REVOLUT» → Revolut no significa nada leyendo el extracto

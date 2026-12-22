@@ -6,6 +6,7 @@ import com.budgetai.backend.model.Account;
 import com.budgetai.backend.model.Category;
 import com.budgetai.backend.model.Company;
 import com.budgetai.backend.model.Debt;
+import com.budgetai.backend.model.PossibleRepeat;
 import com.budgetai.backend.model.Transaction;
 import com.budgetai.backend.model.TransactionPart;
 import com.budgetai.backend.repository.AccountRepository;
@@ -19,6 +20,7 @@ import com.budgetai.backend.service.CategoryHierarchyService;
 import com.budgetai.backend.service.DebtService;
 import com.budgetai.backend.service.ImportRuleService;
 import com.budgetai.backend.service.InternalTransferService;
+import com.budgetai.backend.service.RepeatedTransactionService;
 import com.budgetai.backend.service.SharedExpenseService;
 import com.budgetai.backend.service.TransactionHasher;
 import com.budgetai.backend.service.TransactionPartService;
@@ -49,6 +51,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @RestController
 @RequestMapping("/")
@@ -92,6 +95,9 @@ public class TransactionController {
 
     @Autowired
     private InternalTransferService internalTransfers;
+
+    @Autowired
+    private RepeatedTransactionService repeatedTransactions;
 
     @Autowired
     private SharedExpenseService sharedExpenseService;
@@ -166,6 +172,11 @@ public class TransactionController {
                     ? accountRepository.findById(accountId).orElse(null)
                     : defaultAccount();
             internalTransfers.prepareForReview(classifiedTransactions, importAccount);
+
+            // 6. El que s'assembla a un moviment que el compte ja té: el que
+            //    s'havia apuntat a mà, o el mateix extracte en un altre format.
+            repeatedTransactions.prepareForReview(classifiedTransactions, importAccount,
+                    initialTransactions.stream().map(Transaction::getVerificationHash).collect(Collectors.toSet()));
 
             return ResponseEntity.ok(Map.of(
                     "status", "review",
@@ -539,6 +550,45 @@ public class TransactionController {
                     return item;
                 })
                 .toList();
+    }
+
+    /**
+     * Els parells de moviments que podrien ser el mateix desat dues vegades.
+     * Només els llista: quin sobra, si en sobra algun, ho diu l'usuari
+     * esborrant-lo.
+     */
+    @GetMapping("/gastos/possibles-repetits")
+    public List<Map<String, Object>> possibleRepeats() {
+        List<RepeatedTransactionService.Pair> pairs = repeatedTransactions.pairs();
+        // Un moviment dividit o d'un deute té més feina feta: es diu, perquè
+        // no s'esborri just el bo.
+        transactionPartService.withParts(pairs.stream()
+                .flatMap(pair -> Stream.of(pair.first(), pair.second()))
+                .toList());
+        return pairs.stream()
+                .map(pair -> {
+                    Map<String, Object> item = new LinkedHashMap<>();
+                    item.put("compte", pair.first().getAccount().getName());
+                    item.put("type", pair.first().getType());
+                    item.put("import", pair.first().getAmount());
+                    item.put("moviments", Stream.of(pair.first(), pair.second())
+                            .map(TransactionController::describeRepeat)
+                            .toList());
+                    return item;
+                })
+                .toList();
+    }
+
+    private static Map<String, Object> describeRepeat(Transaction transaction) {
+        Map<String, Object> item = new LinkedHashMap<>();
+        item.put("id", transaction.getId());
+        item.put("data", transaction.getDate().toString());
+        item.put("descripcio", PossibleRepeat.describe(transaction));
+        item.put("categoria", transaction.getCategory() != null ? transaction.getCategory().getName() : null);
+        item.put("manual", RepeatedTransactionService.isManual(transaction));
+        item.put("dividit", transaction.getParts() != null && !transaction.getParts().isEmpty());
+        item.put("deute", transaction.getDebt() != null);
+        return item;
     }
 
     private static Map<String, Object> describeLeg(Transaction leg) {
