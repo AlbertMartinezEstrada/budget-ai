@@ -29,8 +29,8 @@ export async function initAccounts(container) {
         <div id="accounts-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
 
         <!-- Modal -->
-        <div id="account-modal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50">
-            <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 w-full max-w-md">
+        <div id="account-modal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 p-4">
+            <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 w-full max-w-md max-h-full overflow-y-auto">
                 <h3 class="text-xl font-bold mb-4" id="modal-title">${t('accounts.add')}</h3>
                 <form id="account-form" class="space-y-4">
                     <input type="hidden" id="account-id">
@@ -61,8 +61,8 @@ export async function initAccounts(container) {
         </div>
 
         <!-- Adjust Balance Modal -->
-        <div id="adjust-modal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50">
-            <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 w-full max-w-md">
+        <div id="adjust-modal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 p-4">
+            <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 w-full max-w-md max-h-full overflow-y-auto">
                 <h3 class="text-xl font-bold mb-4">${t('accounts.adjust-title')}</h3>
                 <form id="adjust-form" class="space-y-4">
                     <input type="hidden" id="adjust-account-id">

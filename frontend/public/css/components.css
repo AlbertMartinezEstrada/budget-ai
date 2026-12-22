@@ -61,6 +61,15 @@
     align-items: end;
 }
 
+/* Al mòbil, els filtres de dos en dos: d'un en un omplien tota la pantalla i la
+   llista de Transaccions quedava a sota. */
+@media (max-width: 767.98px) {
+    .filter-grid {
+        grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+        gap: 0.25rem 0.75rem;
+    }
+}
+
 .form-group {
     margin-bottom: 1rem;
 }
@@ -132,6 +141,74 @@
 
 .table-hover .table-group-row:hover {
     background-color: transparent;
+}
+
+/*
+ * Transaccions al mòbil: cada moviment és una fitxa i no una fila. La taula hi
+ * cabia desplaçant-la, però l'import, que és el que es mira, quedava fora de la
+ * pantalla. Les columnes es compten per posició: si se n'afegeix una a
+ * TransactionList.js, s'ha de posar aquí.
+ *
+ *     empresa ............ import
+ *     descripció
+ *     data · compte ... categoria
+ *                         accions
+ */
+@media (max-width: 767.98px) {
+    .transactions-table, .transactions-table tbody {
+        display: block;
+    }
+
+    .transactions-table thead {
+        display: none;
+    }
+
+    .transactions-table tr {
+        display: grid;
+        grid-template-columns: auto 1fr auto;
+        grid-template-areas:
+            "company company amount"
+            "text    text    text"
+            "date    account category"
+            "actions actions actions";
+        gap: 0.25rem 0.5rem;
+        align-items: center;
+        padding: 0.75rem 0.25rem;
+        border-bottom: 1px solid var(--border-color);
+    }
+
+    .transactions-table td {
+        display: block;
+        min-width: 0;
+        padding: 0;
+        border: 0;
+    }
+
+    .transactions-table td:nth-child(1) { grid-area: date; font-size: 0.75rem; color: var(--text-secondary); }
+    .transactions-table td:nth-child(2) { grid-area: account; font-size: 0.75rem; color: var(--text-secondary); }
+    /* El tipus ja el diuen el signe i el color de l'import. */
+    .transactions-table td:nth-child(3), .transactions-table td:empty { display: none; }
+    .transactions-table td:nth-child(4) { grid-area: company; font-weight: 500; overflow-wrap: anywhere; }
+    .transactions-table td:nth-child(5) { grid-area: category; text-align: right; }
+    .transactions-table td:nth-child(6) { grid-area: text; overflow-wrap: anywhere; }
+    .transactions-table td:nth-child(7) { grid-area: amount; }
+    .transactions-table td:nth-child(8) { grid-area: actions; }
+
+    /* El títol del mes i el missatge de «cap resultat» ocupen tota la fila. */
+    .transactions-table td[colspan] {
+        grid-column: 1 / -1;
+        grid-row: 1;
+        font-size: 0.75rem;
+        padding: 0.5rem;
+    }
+
+    .transactions-table .table-group-row {
+        padding: 0;
+    }
+
+    .transactions-table .part-row {
+        padding-left: 1.5rem;
+    }
 }
 
 /* Badges */
@@ -208,6 +285,13 @@
 .upload-area:hover {
     border-color: var(--primary-color);
     background-color: #eff6ff;
+}
+
+/* Una fila de la revisió que no s'importarà: apagada, menys el motiu, que és
+   just el que cal llegir per decidir si es torna a marcar. */
+.row-discarded > td:not(:has(.row-reason)),
+.row-discarded > td:has(.row-reason) > :not(.row-reason) {
+    opacity: 0.45;
 }
 
 /* Estat mentre s'arrossega un fitxer per damunt de la zona */

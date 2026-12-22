@@ -22,6 +22,9 @@ import java.util.List;
 @AllArgsConstructor
 public class Transaction {
 
+    /** El que surt com a empresa quan no se'n sap cap. */
+    public static final String UNKNOWN_COMPANY = "Desconegut";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -173,6 +176,16 @@ public class Transaction {
     private Long registeredTransferId;
 
     /**
+     * En revisar un extracte, el moviment ja desat al qual s'assembla aquesta
+     * línia. Com l'anterior, no es desa: la pantalla la desmarca i ho explica.
+     */
+    @Transient
+    @JsonProperty(value = "possible_repetit", access = JsonProperty.Access.READ_ONLY)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private PossibleRepeat possibleRepeat;
+
+    /**
      * En importar: aquest pagament és una despesa compartida (SharedExpense).
      * Només es llegeix de la petició; el que en queda són les parts i el deute.
      */
@@ -292,7 +305,7 @@ public class Transaction {
     // Mètodes per assegurar entrada/sortida correcta del JSON
     @JsonProperty("empresa")
     public String getEmpresa() {
-        return company != null ? company.getName() : (companyName != null ? companyName : "Desconegut");
+        return company != null ? company.getName() : (companyName != null ? companyName : UNKNOWN_COMPANY);
     }
 
     @JsonProperty("empresa")

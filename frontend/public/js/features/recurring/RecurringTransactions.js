@@ -17,9 +17,9 @@ const frequencyLabel = (frequency) => FREQUENCY_LABELS[frequency] ? t(FREQUENCY_
 
 export async function initRecurring(container) {
     container.innerHTML = `
-        <div class="page-header flex justify-between items-center mb-6">
+        <div class="page-header flex flex-wrap justify-between items-center gap-3 mb-6">
             <h2 class="text-2xl font-bold text-slate-800 dark:text-slate-100">${t('nav.recurring')}</h2>
-            <div class="flex gap-2">
+            <div class="flex flex-wrap gap-2">
                 <button id="process-btn" class="bg-green-700 text-white px-4 py-2 rounded-2xl hover:bg-green-800 flex items-center gap-2">
                     <span class="material-symbols-outlined">play_arrow</span>
                     ${t('recurring.process')}
@@ -33,8 +33,8 @@ export async function initRecurring(container) {
         <div id="recurring-list" class="space-y-4"></div>
 
         <!-- Modal -->
-        <div id="recurring-modal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50">
-            <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 w-full max-w-md">
+        <div id="recurring-modal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 p-4">
+            <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 w-full max-w-md max-h-full overflow-y-auto">
                 <h3 class="text-xl font-bold mb-4" id="modal-title">${t('recurring.add-title')}</h3>
                 <form id="recurring-form" class="space-y-4">
                     <input type="hidden" id="recurring-id">

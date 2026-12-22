@@ -33,7 +33,7 @@ test/                 tests con el ejecutor integrado de Node
 
 ```bash
 npm ci                 # instalar exactamente las versiones del lockfile
-npm test               # 133 tests (hace falta npm ci antes: compilan Tailwind)
+npm test               # 142 tests (hace falta npm ci antes: compilan Tailwind)
 npm run build:assets   # regenerar tailwind.css, las fuentes y Chart.js de public/vendor
 npm run test:navegador # todas las vistas en Chromium; solo contra una base de datos de prueba
 ```
@@ -59,6 +59,23 @@ funciona en Node 18 pero falla desde Node 20.
 
 Cada vista escribe su HTML en `#main-content` y engancha sus propios listeners.
 No hay estado compartido: se monta de cero cada vez.
+
+**Una vista que vuelve a cargar al cambiar un selector** usa `latestRequest()`
+(`js/latestRequest.js`) y solo pinta la respuesta de la última carga. Cambiar el
+año y enseguida el mes lanzaba dos, y si la primera respondía después salían las
+cifras de otro mes sin avisar.
+
+**Todo tiene que caber en el móvil.** Por debajo de 768 px (el `md` de Tailwind)
+la barra lateral es un menú plegado que abre el botón de la cabecera
+(`js/mobileMenu.js`, `css/layout.css`). La prueba de navegador recorre todas las
+vistas y sus formularios a 390 px y falla si algo queda fuera de la pantalla:
+
+- Las filas de botones o de campos llevan `flex-wrap`.
+- Una tabla ancha va dentro de `.table-responsive` (o `overflow-x-auto`).
+- Un formulario flotante lleva `p-4` en el fondo y `max-h-full overflow-y-auto`
+  en el panel; si no, en una pantalla baja no se llega al botón de guardar.
+- Un botón que solo enseña el icono necesita nombre: `title` o `aria-label`
+  (`data-i18n-title` y `data-i18n-aria-label` en `index.html`).
 
 ## Idiomas
 
@@ -96,8 +113,8 @@ element.textContent = t('settings.save-failed', { message });       // ✅ textC
   cuenta, un concepto del banco) no son de confianza.
 - **Los nombres que escribe el usuario no se traducen** (categorías, cuentas,
   empresas): son datos.
-- **El HTML fijo** (`index.html`) lleva `data-i18n="clave"` o
-  `data-i18n-title="clave"`, y `translatePage()` pone el texto.
+- **El HTML fijo** (`index.html`) lleva `data-i18n="clave"`,
+  `data-i18n-title="clave"` o `data-i18n-aria-label="clave"`, y `translatePage()` pone el texto.
 - **Importes, números, porcentajes y fechas** con `formatCurrency` (en `api.js`),
   `formatNumber`, `formatPercent` y `formatDate` (en `i18n.js`), que siguen el
   idioma. `formatDate('2026-10-16')` lee la fecha de la API como día local: con

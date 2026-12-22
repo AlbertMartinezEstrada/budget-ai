@@ -6,7 +6,7 @@ más se rompen.
 
 ## Stack
 
-Java 21 · Spring Boot 4.1.2 · Gradle · PostgreSQL 17
+Java 21 · Spring Boot 4.1.4 · Gradle · PostgreSQL 17
 
 Dependencias que conviene conocer: `spring-boot-starter-security` y
 `jjwt` (sesión), `commons-csv` (extractos), `lombok`, y `testcontainers` en el
@@ -29,8 +29,8 @@ migrations/   cambios de esquema para instalaciones existentes
 ## Comandos
 
 ```bash
-./gradlew test              # 298 unitarios, rápidos, sin Docker
-./gradlew integrationTest   # 195, requieren Docker
+./gradlew test              # 308 unitarios, rápidos, sin Docker
+./gradlew integrationTest   # 205, requieren Docker
 ./gradlew check             # ambos
 ./gradlew assemble          # empaquetar sin verificar
 ```

@@ -1,6 +1,17 @@
 import { t, getLocale, getLanguage, useLanguage, rememberLanguage, supportedLanguage, translatePage } from './i18n.js';
 
-const API_URL = `${window.location.protocol}//${window.location.hostname}:8000`;
+/**
+ * On és el backend, segons com s'ha obert la pàgina.
+ *
+ * A casa cada cosa té el seu port (3000 i 8000). En producció Caddy serveix la
+ * pàgina al port de sempre (443, que no surt a l'adreça) i porta /api al
+ * backend: el mateix domini, sense CORS.
+ */
+export function backendUrl({ protocol, hostname, port }) {
+    return port ? `${protocol}//${hostname}:8000` : `${protocol}//${hostname}/api`;
+}
+
+const API_URL = backendUrl(window.location);
 
 export const appState = {
     currency: 'EUR',
@@ -729,6 +740,14 @@ export async function joinTransfer(outgoingId, incomingId) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ sortida_id: outgoingId, entrada_id: incomingId }),
     });
+    return handleResponse(response);
+}
+
+// ============ POSSIBLES REPETITS ============
+// Parells de moviments del mateix compte que podrien ser el mateix desat dues
+// vegades. Només es proposen: quin sobra ho diu l'usuari, esborrant-lo.
+export async function getPossibleRepeats() {
+    const response = await apiFetch('/gastos/possibles-repetits');
     return handleResponse(response);
 }
 

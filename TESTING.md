@@ -97,6 +97,16 @@ Al servei, que la reserva del pressupost sigui el rebut del mes (cap si està
 saldat o el mes s'ha saltat), que els deutes que em deuen no reservin res, i que
 un rebut que un pagament ha triat no es pugui treure.
 
+### `RepeatedTransactionServiceTest`
+
+Què s'assembla prou per preguntar si és el mateix moviment. En revisar un
+extracte: que un sopar apuntat a mà es reconegui quan el banc el cobra dos dies
+després i no nou, que cada moviment desat expliqui una sola línia, que el mateix
+extracte en un altre format es reconegui, i que un segon bitllet de metro del
+mateix dia no. Dels ja desats: els tres casos que fan parell, i els que no han de
+fer soroll (dues línies del mateix fitxer, un altre compte, un altre dia, dues
+empreses desconegudes).
+
 ### `InternalTransferServiceTest`
 
 Els traspassos entre comptes propis. Que entre comptes del dia a dia no
@@ -671,11 +681,19 @@ Abans de pujar-lo crea un deute a quotes, i a la revisió hi vincula la compra
 de 120,50 € amb el selector de deute (mirant-ne el contrast); importat, el
 primer rebut ha de sortir pagat.
 A Pressupost, el resum del febrer ha de donar 246,79 € de total gastat: les
-quatre despeses i només la meva part del sopar. Falla amb:
+quatre despeses i només la meva part del sopar, encara que la càrrega del mes
+d'abans (que es fa tardar expressament) respongui després.
+Apunta un regal a mà i puja un extracte on surt: la revisió l'ha de portar
+desmarcat i dir a quin moviment s'assembla; importat igualment, Transaccions ha
+d'avisar que hi és dues vegades i deixar d'avisar en esborrar-ne un.
+I a mida de mòbil (390 × 667) obre i tanca el menú plegat i torna a passar per
+totes les vistes i formularis. Falla amb:
 
 - errors de JavaScript o a la consola, i peticions que fallen;
 - violacions de la Content-Security-Policy;
 - una capçalera que no diu el nom de la vista;
+- al mòbil, qualsevol cosa que quedi fora de la pantalla sense poder-s'hi
+  desplaçar, o un formulari del qual no s'arribi al final;
 - qualsevol text o camp per sota de 4.5:1 (3:1 si és gran), amb les
   transicions aturades perquè un color a mig canviar no compti.
 
@@ -689,6 +707,19 @@ servidor», i el backend registrava com a error inesperat cada petició que el
 navegador tallava en canviar de vista (ara `ApiErrorHandlerTest` ho vigila).
 Comprovada trencant coses a propòsit: amb aquell error de pujada, o traient
 una regla de `dark.css`, falla i diu on.
+
+### `frontend/test/deployment.test.js`
+
+La configuració de producció, que no es veu fins que es desplega. Que la pàgina
+trobi el backend segons com s'ha obert (port 8000 a casa, `/api` al servidor),
+que Caddy enviï la mateixa política de seguretat i les mateixes capçaleres que
+`index.js`, que només Caddy tingui ports oberts, i que la cookie sigui sempre
+`Secure`. El CI, a més, construeix la imatge i valida el `Caddyfile`. Que cada
+variable del backend hi arribi ho mira `DockerComposeEnvironmentTest`, als dos
+fitxers de compose.
+
+Per passar la prova de navegador contra aquesta configuració en local, amb
+`APP_DOMAIN=localhost`: `E2E_FRONTEND_URL=https://localhost E2E_CERTIFICAT_LOCAL=si`.
 
 ## Què NO cobreixen
 

@@ -162,8 +162,9 @@ export function t(key, values = {}) {
 }
 
 /**
- * Tradueix l'HTML fix (index.html): data-i18n posa el text de l'element i
- * data-i18n-title el seu title. També diu al navegador en quin idioma és la
+ * Tradueix l'HTML fix (index.html): data-i18n posa el text de l'element,
+ * data-i18n-title el seu title i data-i18n-aria-label el nom que en diu un
+ * lector de pantalla (un botó que només té icona). També diu al navegador en quin idioma és la
  * pàgina, que és el que fan servir els lectors de pantalla.
  */
 export function translatePage(root = document) {
@@ -172,6 +173,9 @@ export function translatePage(root = document) {
     });
     root.querySelectorAll('[data-i18n-title]').forEach(element => {
         element.title = t(element.dataset.i18nTitle);
+    });
+    root.querySelectorAll('[data-i18n-aria-label]').forEach(element => {
+        element.setAttribute('aria-label', t(element.dataset.i18nAriaLabel));
     });
     document.documentElement.lang = currentLanguage;
 }

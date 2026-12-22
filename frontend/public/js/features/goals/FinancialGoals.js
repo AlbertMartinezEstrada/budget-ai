@@ -15,8 +15,8 @@ export async function initGoals(container) {
         </div>
 
         <!-- Modal -->
-        <div id="goal-modal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50">
-            <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 w-full max-w-md">
+        <div id="goal-modal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 p-4">
+            <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 w-full max-w-md max-h-full overflow-y-auto">
                 <h3 class="text-xl font-bold mb-4" id="modal-title">${t('goals.add')}</h3>
                 <form id="goal-form" class="space-y-4">
                     <input type="hidden" id="goal-id">

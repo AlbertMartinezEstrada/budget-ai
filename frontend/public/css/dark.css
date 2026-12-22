@@ -118,6 +118,8 @@
 
     /* ============ LÍNIES I COMPONENTS ============ */
 
+    :where(html.dark) .upload-area:hover,
+    :where(html.dark) .upload-area.drag-over { background-color: #1e2a4a; }
     :where(html.dark) .border-slate-200 { border-color: var(--border-color); }
     :where(html.dark) .divide-slate-100 > :not(:last-child),
     :where(html.dark) .divide-slate-200 > :not(:last-child) { border-color: var(--border-color); }

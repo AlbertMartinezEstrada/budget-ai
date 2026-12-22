@@ -1,0 +1,6 @@
+# El frontend en producció: Caddy serveix els fitxers i fa de porta d'entrada
+# (HTTPS i /api cap al backend). No hi ha Node: public/ ja ve fet.
+FROM caddy:2-alpine
+
+COPY Caddyfile /etc/caddy/Caddyfile
+COPY public /srv

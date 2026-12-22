@@ -8,6 +8,7 @@ import { categoryOptions, sectionLabel, EXPENSE_SECTIONS } from '../../categoryO
 import { t, formatPercent, formatMonth, formatMonthName } from '../../i18n.js';
 import { monthTotals } from '../../budgetTotals.js';
 import { formatDeviation } from '../../budgetReview.js';
+import { latestRequest } from '../../latestRequest.js';
 
 // Tailwind no pot generar classes construïdes en temps d'execució
 // (`bg-${color}-500`), així que s'enumeren senceres.
@@ -104,6 +105,7 @@ let categories = [];
 // pressupost no plegui el que l'usuari estava mirant.
 const expandedGroups = new Set();
 let lastSummary = null;
+const startSummaryRequest = latestRequest();
 
 // Sobre quin bot es mesura el percentatge de cada categoria, i com se'n diu.
 // El backend ho envia a cada node; aquí s'indexa per poder-ho ensenyar al
@@ -119,9 +121,9 @@ export async function initBudgets(container) {
                 <h2 class="text-2xl font-bold text-slate-800 dark:text-slate-100">${t('nav.budgets')}</h2>
                 <p class="text-sm text-gray-500 dark:text-slate-400 mt-1">${t('budgets.subtitle')}</p>
             </div>
-            <div class="flex items-center gap-2">
-                <select id="budget-year" class="px-3 py-2 border rounded-2xl bg-white dark:bg-slate-800 dark:border-slate-600"></select>
-                <select id="budget-month" class="px-3 py-2 border rounded-2xl bg-white dark:bg-slate-800 dark:border-slate-600">
+            <div class="flex flex-wrap items-center gap-2">
+                <select id="budget-year" class="pl-3 pr-10 py-2 border rounded-2xl bg-white dark:bg-slate-800 dark:border-slate-600"></select>
+                <select id="budget-month" class="pl-3 pr-10 py-2 border rounded-2xl bg-white dark:bg-slate-800 dark:border-slate-600">
                     ${Array.from({ length: 12 }, (unused, monthIndex) => `<option value="${monthIndex + 1}">${formatMonthName(monthIndex + 1)}</option>`).join('')}
                 </select>
                 <button id="fixed-costs-btn" class="px-3 py-2 border rounded-2xl hover:bg-gray-50 dark:hover:bg-slate-700 dark:border-slate-600 flex items-center gap-2"
@@ -318,6 +320,7 @@ async function loadCategories() {
 }
 
 async function loadSummary() {
+    const isLatest = startSummaryRequest();
     const container = document.getElementById('budgets-list');
     const { year, month } = selectedPeriod();
 
@@ -326,11 +329,13 @@ async function loadSummary() {
             getBudgetMonthlySummary(year, month),
             getBudgets()
         ]);
+        if (!isLatest()) return;
         lastSummary = summary;
         indexPots(summary);
         renderHeader(summary);
         renderSections(summary, budgets);
     } catch (error) {
+        if (!isLatest()) return;
         console.error('Error loading budgets:', error);
         container.innerHTML = `<p class="text-red-600">${t('budgets.load-failed')}</p>`;
     }

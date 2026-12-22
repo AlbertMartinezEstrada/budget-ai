@@ -48,6 +48,13 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long>,
                                             @Param("fromDate") java.time.LocalDate fromDate,
                                             @Param("toDate") java.time.LocalDate toDate);
 
+    /** Els moviments d'un compte entre dues dates, totes dues incloses. */
+    @Query("SELECT transaction FROM Transaction transaction WHERE transaction.account.id = :accountId"
+            + " AND transaction.date BETWEEN :fromDate AND :toDate")
+    List<Transaction> findByAccountBetween(@Param("accountId") Long accountId,
+                                           @Param("fromDate") java.time.LocalDate fromDate,
+                                           @Param("toDate") java.time.LocalDate toDate);
+
     /** Els traspassos que tenen aquest compte a l'altre costat. Escrita per la mateixa raó. */
     @Query("SELECT transaction FROM Transaction transaction WHERE transaction.counterpartAccount.id = :accountId")
     List<Transaction> findTransfersWithCounterpart(@Param("accountId") Long accountId);

@@ -67,6 +67,6 @@ test('una capçalera Host estranya no pot afegir regles a la política', () => {
 test('api.js crida el backend al port que la política permet', async () => {
     const { readFile } = await import('node:fs/promises');
     const source = await readFile(new URL('../public/js/api.js', import.meta.url), 'utf8');
-    assert.match(source, /window\.location\.hostname\}:8000/,
+    assert.match(source, /\$\{hostname\}:8000/,
         'si el backend canvia de port, canvieu-lo també a index.js (BACKEND_PORT)');
 });

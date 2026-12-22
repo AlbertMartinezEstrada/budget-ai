@@ -6,6 +6,7 @@ import {
 } from '../../budgetReview.js';
 import { sectionLabel } from '../../categoryOptions.js';
 import { t, formatPercent, formatList } from '../../i18n.js';
+import { latestRequest } from '../../latestRequest.js';
 
 /**
  * La pestanya Presupuesto de l'anàlisi: el que s'havia planejat contra el
@@ -45,7 +46,9 @@ export async function initBudgetReview(container) {
         </div>
     `;
 
+    const startRequest = latestRequest();
     const load = async () => {
+        const isLatest = startRequest();
         const content = container.querySelector('#review-content');
         const to = container.querySelector('#review-month').value;
         const length = Number.parseInt(container.querySelector('#review-length').value, 10);
@@ -55,9 +58,11 @@ export async function initBudgetReview(container) {
                 getBudgetVsActual(shiftMonths(to, length - 1), to),
                 isCurrent ? getBudgetAdvice() : Promise.resolve(null)
             ]);
+            if (!isLatest()) return;
             content.innerHTML = renderReview(review, advice);
             if (advice) setUpProposals(content, advice);
         } catch (error) {
+            if (!isLatest()) return;
             content.innerHTML = `<div class="p-3 rounded-2xl text-sm bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300">${escapeHtml(t('review.load-failed', { message: error.message }))}</div>`;
         }
     };

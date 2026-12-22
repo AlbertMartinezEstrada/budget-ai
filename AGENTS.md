@@ -31,9 +31,9 @@ docker compose logs -f backend        # logs
 scripts\backup.bat                    # copia de la base de datos (backup.sh fuera de Windows)
 scripts/migrate.sh                    # aplica las migraciones pendientes (copia antes; --estat para ver cuáles)
 
-cd backend-java && ./gradlew test              # 298 unitarios, sin Docker
-cd backend-java && ./gradlew integrationTest   # 195, requieren Docker
-cd frontend && npm test                        # 133
+cd backend-java && ./gradlew test              # 308 unitarios, sin Docker
+cd backend-java && ./gradlew integrationTest   # 205, requieren Docker
+cd frontend && npm test                        # 142
 cd frontend && npm run test:navegador          # todas las vistas en un navegador (ver abajo)
 ```
 
@@ -326,6 +326,15 @@ La identidad de un movimiento importado es **hash + cuenta**, no solo el hash: u
 traspaso deja el mismo importe el mismo día en dos extractos y la segunda pata se
 descartaba como duplicada.
 
+Lo que el hash no ve lo propone `RepeatedTransactionService`: un gasto apuntado a
+mano (o generado por un recurrente) que luego llega en el extracto (misma cuenta,
+importe y tipo, ±3 días) y el mismo extracto bajado en otro formato. En la
+revisión la línea sale desmarcada y dice a cuál se parece (`possible_repetit`,
+solo de lectura); los ya guardados salen en Transacciones
+(`GET /gastos/possibles-repetits`). **Nunca se borra ni se descarta solo**: dos
+cafés del mismo precio pueden ser dos cafés. Dos líneas iguales del mismo fichero
+son dos movimientos de verdad y no se avisan.
+
 ### 9. Cada banco exporta a su manera
 
 El lector **deduce el formato de la cabecera**, no se le pregunta a quien sube
@@ -509,11 +518,17 @@ un fichero con un token y hubo que deshacerlo.
   se queda con el CSS y el JS viejos y parece que los cambios no se aplican.
 - El **tema oscuro tiene tres piezas** (variables en `main.css`, variantes
   `dark:` y `css/dark.css`): ver `frontend/AGENTS.md`.
-- El CI **no despliega**: no hay entorno de producción. Ejecuta los tests, la
+- El CI **no despliega**. Ejecuta los tests, la
   prueba de navegador, comprueba que las imágenes de Docker construyen y
   arrancan, y en `main` envía las dependencias de Gradle a GitHub para las
   alertas de Dependabot. Las acciones del CI las actualiza Dependabot una vez
   al mes (`.github/dependabot.yml`).
+
+- **Producción** es `docker-compose.prod.yml` (ver `DESPLIEGUE.md`): Caddy sirve
+  la web y lleva `/api` al backend en el mismo dominio, y es el único con puertos
+  abiertos. Una variable nueva del backend va en **los dos** compose, y un cambio
+  de la política de seguridad de `index.js`, también en `frontend/Caddyfile`; hay
+  tests que lo comprueban.
 
 ## Más contexto
 
@@ -523,5 +538,6 @@ un fichero con un token y hubo que deshacerlo.
 | [HISTORIAL.md](HISTORIAL.md) | Los fallos corregidos y por qué existen estas reglas |
 | [AUTENTICACION.md](AUTENTICACION.md) | La sesión y sus límites |
 | [TESTING.md](TESTING.md) | Qué cubre cada test |
+| [DESPLIEGUE.md](DESPLIEGUE.md) | Ponerla en un servidor con HTTPS, y las copias cifradas |
 | [COPIAS_DE_SEGURIDAD.md](COPIAS_DE_SEGURIDAD.md) | Copias de la base de datos y cómo restaurarlas |
 | [ACCESO_DESDE_EL_MOVIL.md](ACCESO_DESDE_EL_MOVIL.md) | Usar la aplicación desde el móvil con Tailscale |

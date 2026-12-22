@@ -34,7 +34,8 @@ const DINNER_DEBTORS = ['Marta', 'Joan', 'Pau'];
 // Un deute a quotes inventat, i la compra de l'extracte (AMAZON, 120,50 €) que en paga la primera.
 const INSTALMENT_DEBT = 'Consola a terminis';
 const INSTALMENT_AMOUNT = /\b120[,.]50\b/;
-const BACKEND_URL = FRONTEND_URL.replace(/:\d+$/, ':8000');
+// Com backendUrl() d'api.js: sense port és la configuració de producció, amb l'API a /api.
+const BACKEND_URL = /:\d+$/.test(FRONTEND_URL) ? FRONTEND_URL.replace(/:\d+$/, ':8000') : `${FRONTEND_URL}/api`;
 
 /** Els missatges del backend de cada idioma: han d'arribar en el de la pantalla. */
 const BACKEND_MESSAGES = Object.fromEntries(LANGUAGES.map(({ code }) => [code, parseProperties(fs.readFileSync(
@@ -75,7 +76,9 @@ const fail = (message) => failures.push(`[${currentStep}] ${message}`);
 
 fs.mkdirSync(RESULTS_DIR, { recursive: true });
 const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
-const page = await browser.newPage({ viewport: { width: 1300, height: 1000 } });
+// Per provar la configuració de producció en local: el certificat de Caddy per a localhost no és de confiança.
+const CONTEXT_OPTIONS = { ignoreHTTPSErrors: process.env.E2E_CERTIFICAT_LOCAL === 'si' };
+const page = await browser.newPage({ ...CONTEXT_OPTIONS, viewport: { width: 1300, height: 1000 } });
 
 // Les confirmacions (desar la importació) s'accepten.
 page.on('dialog', dialog => dialog.accept());
@@ -297,11 +300,11 @@ await waitForQuietNetwork();
  * dos. L'avís el diu el backend, i ha de ser en l'idioma de la pantalla: és la
  * prova que la capçalera Accept-Language hi arriba.
  */
-async function uploadSampleStatement() {
+async function uploadSampleStatement(statement = SAMPLE_STATEMENT) {
     await openView('upload', 'light');
     // El camp de fitxer està amagat sota la zona d'arrossegar: n'hi ha prou que hi
     // sigui. La vista el connecta quan ha carregat els comptes (openView ho espera).
-    await page.setInputFiles('#file-input', SAMPLE_STATEMENT);
+    await page.setInputFiles('#file-input', statement);
     await page.waitForSelector('#upload-btn:not([disabled])');
     const [response] = await Promise.all([
         page.waitForResponse(candidate => candidate.url().endsWith('/upload-csv'), { timeout: 30000 }),
@@ -505,20 +508,88 @@ async function settleDinnerByHand() {
 }
 
 /**
+ * Un regal apuntat a mà que després surt a l'extracte: la revisió el porta
+ * desmarcat i diu per què. Si s'importa igualment, Transaccions avisa que hi és
+ * dues vegades, i esborrar-ne un treu l'avís.
+ */
+async function checkPossibleRepeats() {
+    currentStep = 'repetits · revisió';
+    await openView('transactions', 'light');
+    await page.click('#add-transaction-btn');
+    await page.waitForSelector('#transaction-modal:not(.hidden)');
+    await page.fill('#new-amount', '45.67');
+    await page.fill('#new-date', '2026-03-01');
+    await page.fill('#new-company', 'Regal');
+    await page.click('#transaction-form button[type="submit"]');
+    await page.waitForSelector('#transaction-modal', { state: 'hidden' });
+    await waitForQuietNetwork();
+
+    const statement = {
+        name: 'marc.csv', mimeType: 'text/csv',
+        buffer: Buffer.from('Fecha;Concepto;Importe\n02/03/2026;COMPRA BOTIGA 118;-45,67 EUR\n03/03/2026;FORN;-3,20 EUR\n')
+    };
+    if (await uploadSampleStatement(statement) !== 'revisió') {
+        fail('l\'extracte de març no arriba a la revisió');
+        return;
+    }
+    const gift = await reviewRowOf(/45[.,]67/);
+    const row = page.locator(`#review-body tr[data-index="${gift}"]`);
+    if (await row.locator('input[name="inclos"]').isChecked()) fail('el que ja s\'havia apuntat a mà surt marcat per importar');
+    if (!/Regal/.test(await row.textContent())) fail('la revisió no diu a quin moviment s\'assembla');
+    for (const theme of ['light', 'dark']) {
+        await setTheme(theme);
+        for (const problem of await page.evaluate(lowContrastTexts)) fail(`poc contrast (${theme}): ${problem}`);
+        await page.screenshot({ path: path.join(RESULTS_DIR, `upload-${theme}-repetit.png`) });
+    }
+    await setTheme('light');
+    await row.locator('input[name="inclos"]').check();
+    await page.click('#confirm-review');
+    await page.waitForFunction(() => /✅/.test(document.getElementById('upload-status')?.textContent || ''), null, { timeout: 30000 });
+
+    currentStep = 'repetits · avís';
+    await openView('transactions', 'light');
+    await page.waitForSelector('#possible-repeats:not(.hidden)');
+    await page.click('#possible-repeats [data-action="toggle-repeats"]');
+    for (const theme of ['light', 'dark']) {
+        await setTheme(theme);
+        for (const problem of await page.evaluate(lowContrastTexts)) fail(`poc contrast (${theme}): ${problem}`);
+        await page.screenshot({ path: path.join(RESULTS_DIR, `transactions-${theme}-repetits.png`) });
+    }
+    await setTheme('light');
+    const before = Number(await page.textContent('#transaction-count'));
+    // El primer del parell és el més antic: el que s'havia apuntat a mà.
+    await page.locator('#possible-repeats [data-action="delete-repeat"]').first().click();
+    await page.waitForSelector('#possible-repeats', { state: 'hidden' });
+    await waitForQuietNetwork();
+    const after = Number(await page.textContent('#transaction-count'));
+    if (after !== before - 1) fail(`en esborrar el repetit n'hi ha ${after}; n'hi havia ${before}`);
+}
+
+/**
  * El resum de dalt de Pressupost, el febrer de l'extracte: el total gastat són
  * les quatre despeses i la meva part del sopar (8 €, no 32 €), 246,79 €.
  */
 async function checkMonthTotals() {
     await openView('budgets', 'light');
-    // Cada canvi del selector carrega el seu mes: si se'n fan dos de seguida,
-    // el que respon l'últim és el que es pinta. S'espera que acabi el primer.
+    // L'any i tot seguit el mes, sense esperar: són dues càrregues, i encara
+    // que la primera respongui més tard s'ha de pintar el mes triat. Es fa
+    // tardar la del mes d'abans per provar-ho sempre i no quan toqui.
+    const currentMonth = await page.inputValue('#budget-month');
+    if (currentMonth !== '2') {
+        await page.route(url => url.pathname.endsWith('/budgets/monthly-summary') && url.searchParams.get('month') === currentMonth,
+            async route => {
+                await new Promise(resolve => setTimeout(resolve, 1500));
+                await route.continue();
+            });
+    }
+    await page.selectOption('#budget-year', '2025');
     await page.selectOption('#budget-year', '2026');
-    await waitForQuietNetwork();
     await Promise.all([
         page.waitForResponse(response => response.url().includes('/budgets/monthly-summary') && response.url().includes('month=2')),
         page.selectOption('#budget-month', '2')
     ]);
     await waitForQuietNetwork();
+    await page.unrouteAll({ behavior: 'wait' });
     const rows = await page.$$eval('#budget-totals tr[data-total]', found => found.map(row => row.dataset.total));
     if (rows.join(' ') !== 'INCOME FIXED VARIABLE SPENT SAVINGS') fail(`el resum del mes té les files ${rows.join(', ')}`);
     // La tercera columna és el real; els dígits no depenen de l'idioma.
@@ -559,12 +630,100 @@ if (firstImport) {
     await settleDinnerByHand();
     currentStep = 'pressupost · resum del mes';
     await checkMonthTotals();
+    await checkPossibleRepeats();
 }
 
 // ---- Totes les vistes, en clar i en fosc ----
 for (const theme of ['light', 'dark']) {
     for (const entry of VIEWS) await checkView(entry, theme);
 }
+
+// ---- Al mòbil ----
+const DESKTOP = { width: 1300, height: 1000 };
+// 667 px d'alt i no 844: el teclat i les barres del navegador en treuen un tros.
+const PHONE = { width: 390, height: 667 };
+
+/**
+ * El que surt de la pantalla del mòbil i no s'hi pot arribar: el contingut més
+ * ample que la finestra o un formulari que en sobresurt. Una taula dins d'un
+ * bloc que es desplaça de costat sí que val.
+ */
+function offScreenOnPhone() {
+    const scrollsSideways = (element) => {
+        for (let node = element.parentElement; node && node.id !== 'main-content'; node = node.parentElement) {
+            if (['auto', 'scroll'].includes(getComputedStyle(node).overflowX)) return true;
+        }
+        return false;
+    };
+    const describe = (element) => `${element.tagName.toLowerCase()}${element.id ? `#${element.id}` : ''}`
+        + ` «${(element.innerText || element.value || '').trim().replace(/\s+/g, ' ').slice(0, 30)}»`;
+    const outside = [...document.querySelectorAll('.top-bar *, #main-content *')].filter(element => {
+        const box = element.getBoundingClientRect();
+        if (box.width === 0 || box.height === 0) return false;
+        const style = getComputedStyle(element);
+        if (style.visibility === 'hidden' || element.closest('.material-symbols-outlined, svg, option')) return false;
+        return (box.right > window.innerWidth + 1 || box.left < -1) && !scrollsSideways(element);
+    });
+    // Només el de fora de tot: si un bloc sobresurt, tots els seus fills també.
+    return outside.filter(element => !outside.includes(element.parentElement)).slice(0, 5)
+        .map(element => `no hi cap: ${describe(element)}, fins a ${Math.round(element.getBoundingClientRect().right)} px`);
+}
+
+/** El formulari obert s'ha de poder veure sencer, encara que calgui desplaçar-lo. */
+function unreachableFormParts() {
+    const overlay = [...document.querySelectorAll('[id$="-modal"]')].find(modal => modal.offsetParent !== null
+        || getComputedStyle(modal).display !== 'none');
+    if (!overlay) return [];
+    const problems = [];
+    const panel = overlay.firstElementChild;
+    const box = panel.getBoundingClientRect();
+    const scrolls = [overlay, panel].some(element => ['auto', 'scroll'].includes(getComputedStyle(element).overflowY));
+    if ((box.top < 0 || box.bottom > window.innerHeight + 1) && !(scrolls && box.top >= 0)) {
+        problems.push(`el formulari #${overlay.id} va de ${Math.round(box.top)} a ${Math.round(box.bottom)} px i no s'hi arriba`);
+    }
+    return problems;
+}
+
+/** El menú: plegat d'entrada, s'obre amb el botó i es tanca triant una vista o amb Escape. */
+async function checkMobileMenu() {
+    currentStep = 'mòbil · menú';
+    await openView('dashboard', 'light');
+    if (await page.isVisible('#sidebar')) fail('el menú surt obert en entrar');
+    await page.click('#menu-open');
+    await page.waitForSelector('#sidebar', { state: 'visible' });
+    for (const theme of ['light', 'dark']) {
+        await setTheme(theme);
+        for (const problem of await page.evaluate(lowContrastTexts)) fail(`poc contrast (${theme}): ${problem}`);
+        await page.screenshot({ path: path.join(RESULTS_DIR, `mobil-menu-${theme}.png`) });
+    }
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#sidebar', { state: 'hidden' });
+    if (!await page.evaluate(() => document.activeElement?.id === 'menu-open')) fail('en tancar el menú, el focus no torna al botó');
+
+    await page.click('#menu-open');
+    await page.click('#sidebar [data-view="debts"]');
+    await page.waitForSelector('#sidebar', { state: 'hidden' });
+    await page.waitForSelector('#add-debt-btn');
+    if (await page.evaluate(() => document.getElementById('main').inert)) fail('amb el menú tancat, la pàgina no respon');
+    await waitForQuietNetwork();
+}
+
+await page.setViewportSize(PHONE);
+await checkMobileMenu();
+for (const { view, formButton } of VIEWS) {
+    currentStep = `${view} · mòbil`;
+    await openView(view, 'light');
+    for (const problem of await page.evaluate(offScreenOnPhone)) fail(problem);
+    await page.screenshot({ path: path.join(RESULTS_DIR, `${view.replace('/', '-')}-mobil.png`) });
+    if (!formButton) continue;
+    currentStep = `${view} · mòbil · formulari`;
+    await page.click(formButton);
+    await page.waitForTimeout(300);
+    for (const problem of await page.evaluate(offScreenOnPhone)) fail(problem);
+    for (const problem of await page.evaluate(unreachableFormParts)) fail(problem);
+    await page.screenshot({ path: path.join(RESULTS_DIR, `${view}-mobil-formulari.png`) });
+}
+await page.setViewportSize(DESKTOP);
 
 // ---- Cada idioma ----
 
@@ -613,7 +772,7 @@ for (const { code } of [...LANGUAGES].reverse()) {
 
 // ---- Sessions: sortir i «tancar les altres» les tanquen de debò ----
 currentStep = 'sessions · tancar les altres';
-const otherBrowser = await browser.newContext();
+const otherBrowser = await browser.newContext(CONTEXT_OPTIONS);
 const otherPage = await otherBrowser.newPage();
 if (await logIn(otherPage) !== 200) fail('el segon navegador no ha pogut entrar');
 await openView('settings', 'light');
@@ -637,7 +796,7 @@ await Promise.all([
     page.click('#logout-btn')
 ]);
 await page.waitForSelector('#login-password', { state: 'visible' });
-const copiedBrowser = await browser.newContext();
+const copiedBrowser = await browser.newContext(CONTEXT_OPTIONS);
 await copiedBrowser.addCookies([sessionCookie]);
 if (!await asksToLogIn(await copiedBrowser.newPage())) fail('una còpia de la cookie continua entrant després de sortir');
 await copiedBrowser.close();

@@ -22,13 +22,17 @@
 </head>
 <body>
     <div class="app-container">
-        <!-- Sidebar -->
-        <nav class="sidebar">
+        <!-- Al mòbil la barra lateral és un menú plegat que s'obre amb el botó
+             de la capçalera (mobileMenu.js); a partir de 768 px, sempre hi és. -->
+        <nav class="sidebar" id="sidebar" aria-label="Menú" data-i18n-aria-label="header.menu">
+            <button type="button" id="menu-close" class="menu-close" aria-label="Tancar el menú" data-i18n-aria-label="header.menu-close">
+                <span class="material-symbols-outlined">close</span>
+            </button>
             <div class="sidebar-header">
                 <span class="material-symbols-outlined" style="font-size: 2rem; color: #818cf8;">account_balance_wallet</span>
                 <span class="sidebar-logo">Budget AI</span>
             </div>
-            <nav class="nav-links flex-1 px-4 space-y-1">
+            <div class="nav-links flex-1 px-4 space-y-1">
                 <a class="nav-link flex items-center gap-3 px-4 py-3 rounded-3xl transition-colors" href="#" data-view="dashboard">
                     <span class="material-symbols-outlined">dashboard</span>
                     <span class="font-medium text-sm" data-i18n="nav.dashboard">Tauler</span>
@@ -73,33 +77,38 @@
                     <span class="material-symbols-outlined">settings</span>
                     <span class="font-medium text-sm" data-i18n="nav.settings">Configuració</span>
                 </a>
-            </nav>
+            </div>
         </nav>
+        <div class="menu-backdrop" id="menu-backdrop"></div>
 
         <!-- Main Content -->
-        <main class="main-content">
-            <header class="top-bar flex justify-between items-center px-6 py-4 bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700">
-                <h2 class="page-title text-xl font-bold text-slate-800 dark:text-slate-100" id="page-title">Budget AI</h2>
+        <main class="main-content" id="main">
+            <header class="top-bar flex justify-between items-center gap-2 px-3 md:px-6 py-4 bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700">
+                <button type="button" id="menu-open" class="menu-open text-slate-600 dark:text-slate-300" aria-label="Menú" data-i18n-aria-label="header.menu"
+                        aria-controls="sidebar" aria-expanded="false">
+                    <span class="material-symbols-outlined">menu</span>
+                </button>
+                <h2 class="page-title flex-1 min-w-0 truncate text-xl font-bold text-slate-800 dark:text-slate-100" id="page-title">Budget AI</h2>
 
-                <div class="flex items-center gap-4">
-                    <button class="nav-link flex items-center gap-2 rounded-2xl bg-primary py-2 px-4 text-white text-sm font-bold shadow-lg shadow-primary/20 hover:bg-primary/90 transition-all" data-view="upload">
+                <div class="flex items-center gap-2 md:gap-4">
+                    <button title="Importar CSV" data-i18n-title="nav.upload" class="nav-link flex items-center gap-2 rounded-2xl bg-primary py-2 px-4 text-white text-sm font-bold shadow-lg shadow-primary/20 hover:bg-primary/90 transition-all" data-view="upload">
                         <span class="material-symbols-outlined text-lg">upload_file</span>
-                        <span data-i18n="nav.upload">Importar CSV</span>
+                        <span class="top-bar-label" data-i18n="nav.upload">Importar CSV</span>
                     </button>
 
-                    <div class="user-profile cursor-pointer">
+                    <div class="user-profile hidden-mobile cursor-pointer">
                         <span class="material-symbols-outlined" style="font-size: 2rem; color: #6b7280;">account_circle</span>
                     </div>
 
                     <button id="logout-btn" title="Tancar la sessió" data-i18n-title="header.logout-title"
                             class="flex items-center gap-2 rounded-2xl border border-slate-200 dark:border-slate-700 py-2 px-3 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
                         <span class="material-symbols-outlined text-lg">logout</span>
-                        <span data-i18n="header.logout">Sortir</span>
+                        <span class="top-bar-label" data-i18n="header.logout">Sortir</span>
                     </button>
                 </div>
             </header>
 
-            <div id="main-content" class="content-area p-6">
+            <div id="main-content" class="content-area p-4 md:p-6">
                 <!-- Dynamic Content Loaded Here -->
                 <div class="loading-spinner" data-i18n="common.loading">Carregant…</div>
             </div>
