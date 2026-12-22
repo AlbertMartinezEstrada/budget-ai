@@ -2,14 +2,10 @@ package com.budgetai.backend.service;
 
 import com.budgetai.backend.service.PdfTextReader.PageFragment;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.ResponseEntity;
 import org.springframework.ai.chat.client.advisor.vectorstore.QuestionAnswerAdvisor;
-import org.springframework.ai.chat.messages.SystemMessage;
-import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
-import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.chat.prompt.PromptTemplate;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.SearchRequest;
@@ -144,17 +140,13 @@ public class DocumentService {
                 .searchRequest(documentFragments().build())
                 .promptTemplate(QUESTION_WITH_CONTEXT)
                 .build();
-        ResponseEntity<ChatResponse, ModelAnswer> response = ChatClient.create(chatModel)
-                .prompt(new Prompt(List.of(
-                        new SystemMessage(instructions(language)), new UserMessage(asked))))
+        ResponseEntity<ChatResponse, ModelAnswer> response = ModelCalls.prepare(chatModel, instructions(language), asked, ModelCalls.ANSWER_TOKENS)
                 .advisors(documents)
                 .call()
                 .responseEntity(ModelAnswer.class);
         ModelAnswer answer = response.entity();
-        if (answer == null || answer.answer() == null || answer.answer().isBlank()) {
-            throw new IllegalStateException("El model no ha tornat cap resposta");
-        }
-        return Optional.of(new DocumentAnswer(answer.answer(), verified(answer.sources(), response.response())));
+        String text = ModelCalls.requireAnswer(answer == null ? null : answer.answer());
+        return Optional.of(new DocumentAnswer(text, verified(answer.sources(), response.response())));
     }
 
     /** Els trossos que més s'assemblen a un text, sense cap model que els interpreti; buit si no hi ha embeddings. */

@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.model.ChatModel;
 
 import java.math.BigDecimal;
@@ -76,6 +77,28 @@ class AssistantServiceTest {
 
         assertThat(assistantWith(model).answer("I en bars?", "ca")).contains("No tinc cap categoria Bars.");
         assertThat(FakeChatModel.toolResultIn(model.prompts().get(1))).contains("No hi ha cap categoria «Bars»");
+    }
+
+    @Test
+    @DisplayName("Un model que no para de demanar eines s'atura, i no gasta sense límit")
+    void toolRoundsAreLimited() {
+        FakeChatModel model = new FakeChatModel(prompt -> AssistantMessage.builder().content("")
+                .toolCalls(List.of(new AssistantMessage.ToolCall("crida", "function", "latestTransactions", "{\"count\":1}")))
+                .build());
+
+        assertThatThrownBy(() -> assistantWith(model).answer("Fes voltes", "ca")).isInstanceOf(IllegalStateException.class);
+        assertThat(model.prompts()).hasSize(ModelCalls.MAX_TOOL_ROUNDS + 1);
+    }
+
+    @Test
+    @DisplayName("La resposta té un límit de tokens, sense perdre el model configurat")
+    void answersHaveATokenLimit() {
+        FakeChatModel model = FakeChatModel.answering("hola");
+
+        assistantWith(model).answer("Quant he gastat?", "ca");
+
+        assertThat(model.prompts().get(0).getOptions().getMaxTokens()).isEqualTo(ModelCalls.ANSWER_TOKENS);
+        assertThat(model.prompts().get(0).getOptions().getModel()).isEqualTo("model-fals");
     }
 
     @ParameterizedTest

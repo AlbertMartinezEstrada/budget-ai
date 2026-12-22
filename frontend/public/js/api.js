@@ -777,6 +777,24 @@ export async function askDocuments(question) {
     }));
 }
 
+/** Una categoria per a cada moviment que no en té, sense desar res: [{moviment, categoria, motiu}]. */
+export async function proposeCategories() {
+    return handleResponse(await apiFetch('/asistente/propostes', { method: 'POST' }));
+}
+
+/**
+ * Desa les aprovades.
+ * @param approved [{id, categoria}]
+ * @returns {aplicades, omeses}
+ */
+export async function confirmProposals(approved) {
+    return handleResponse(await apiFetch('/asistente/propostes/confirmar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(approved),
+    }));
+}
+
 /** Els moviments que més s'assemblen al text: [{similitud, moviment}], del més al menys. */
 export async function searchTransactions(text) {
     return handleResponse(await apiFetch(`/gastos/cerca?${new URLSearchParams({ text })}`));

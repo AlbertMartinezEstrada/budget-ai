@@ -228,6 +228,24 @@ resultado, y con eso redacta la respuesta.
 - Cada pregunta va sola, sin las anteriores. Viajan a Gemini la pregunta y lo que
   devuelvan las herramientas.
 
+Las llamadas del asistente pasan por `ModelCalls`, que les pone límites: tokens de
+salida y ocho rondas de herramientas. Un modelo que no para de pedir herramientas
+gastaría sin fin.
+
+### Proponer categorías
+
+`CategoryProposalService` es un agente en dos pasos, y el modelo solo hace el
+primero:
+
+1. **Proponer** (`POST /asistente/propostes`): el modelo pide los movimientos sin
+   categoría («Altres» o ninguna, 40 como máximo, sin traspasos ni divididos), las
+   categorías que hay y qué has hecho otras veces con esa empresa. Sus herramientas
+   (`CategoryProposalTools`) solo leen. Se descarta lo que se invente: un
+   movimiento que no tocaba, una categoría que no existe o un grupo.
+2. **Confirmar** (`POST /asistente/propostes/confirmar`): guarda las que has
+   marcado. Se vuelve a mirar cada movimiento, y si mientras tanto le has puesto
+   categoría, no se toca. Lo único que cambia es la categoría.
+
 ## La búsqueda por significado
 
 `GET /gastos/cerca?text=cena con amigos` encuentra «Restaurante La Tasca» aunque

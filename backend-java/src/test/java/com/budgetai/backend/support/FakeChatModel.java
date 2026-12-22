@@ -66,7 +66,7 @@ public final class FakeChatModel implements ChatModel {
     /** Com Gemini: sense opcions d'eines, el ChatClient no n'executaria cap. */
     @Override
     public ChatOptions getOptions() {
-        return ToolCallingChatOptions.builder().build();
+        return ToolCallingChatOptions.builder().model("model-fals").build();
     }
 
     public List<Prompt> prompts() {

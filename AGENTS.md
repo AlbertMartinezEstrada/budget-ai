@@ -31,9 +31,9 @@ docker compose logs -f backend        # logs
 scripts\backup.bat                    # copia de la base de datos (backup.sh fuera de Windows)
 scripts/migrate.sh                    # aplica las migraciones pendientes (copia antes; --estat para ver cuáles)
 
-cd backend-java && ./gradlew test              # 308 unitarios, sin Docker
-cd backend-java && ./gradlew integrationTest   # 205, requieren Docker
-cd frontend && npm test                        # 142
+cd backend-java && ./gradlew test              # 347 unitarios, sin Docker
+cd backend-java && ./gradlew integrationTest   # 231, requieren Docker
+cd frontend && npm test                        # 143
 cd frontend && npm run test:navegador          # todas las vistas en un navegador (ver abajo)
 ```
 

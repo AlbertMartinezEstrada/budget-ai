@@ -60,7 +60,10 @@ public abstract class AbstractIntegrationTest {
         registry.add("app.auth.username", () -> "test-user");
         registry.add("app.auth.password", () -> "test-password");
         registry.add("app.auth.jwt-secret", () -> "clau-de-proves-prou-llarga-per-a-hmac-sha256");
-        registry.add("spring.ai.google.genai.api-key", () -> "");
+        // Sense clau, encara que n'hi hagi una a l'entorn: cap test normal no ha de
+        // cridar Gemini. Només evaluationTest en passa una (EvaluationTest).
+        registry.add("spring.ai.google.genai.api-key",
+                () -> System.getenv().getOrDefault("EVALUATION_GEMINI_API_KEY", ""));
     }
 
     /**

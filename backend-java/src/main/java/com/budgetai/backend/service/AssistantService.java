@@ -1,15 +1,11 @@
 package com.budgetai.backend.service;
 
 import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.ai.chat.messages.SystemMessage;
-import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.model.ChatModel;
-import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -63,15 +59,12 @@ public class AssistantService {
         ChatModel chatModel = chatModelProvider.getIfAvailable();
         if (chatModel == null) return Optional.empty();
 
-        // Amb un Prompt i no amb user(String): seria una plantilla, i un «{» a la
-        // pregunta la tombaria.
-        String answer = ChatClient.create(chatModel)
-                .prompt(new Prompt(List.of(
-                        new SystemMessage(instructions(LocalDate.now(), language)), new UserMessage(asked))))
+        String answer = ModelCalls.prepare(chatModel, instructions(LocalDate.now(), language), asked,
+                        ModelCalls.ANSWER_TOKENS)
                 .tools(expenseTools)
                 .call()
                 .content();
-        return Optional.ofNullable(answer);
+        return Optional.of(ModelCalls.requireAnswer(answer));
     }
 
     /** La pregunta sense espais al voltant, si n'és una de raonable. */

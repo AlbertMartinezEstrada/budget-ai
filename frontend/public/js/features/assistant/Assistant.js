@@ -2,10 +2,11 @@ import { askAssistant, escapeHtml } from '../../api.js';
 import { t } from '../../i18n.js';
 import { setUpConversation } from './Conversation.js';
 import { setUpDocuments } from './Documents.js';
+import { setUpProposals } from './Proposals.js';
 
 const EXAMPLES = ['assistant.example-category', 'assistant.example-most', 'assistant.example-latest'];
 
-/** Preguntes sobre les despeses i, a sota, sobre els documents pujats. */
+/** Preguntes sobre les despeses, categories proposades i preguntes sobre els documents pujats. */
 export async function initAssistant(container) {
     container.innerHTML = `
         <div class="page-header mb-6">
@@ -21,6 +22,7 @@ export async function initAssistant(container) {
                 <p class="text-sm text-slate-500 dark:text-slate-400 mt-4">${t('assistant.privacy')}</p>
             </div>
         </div>
+        <section class="card mb-6" id="assistant-proposals" aria-labelledby="proposals-title"></section>
         <section class="card" id="assistant-documents" aria-labelledby="documents-title"></section>
     `;
 
@@ -32,5 +34,6 @@ export async function initAssistant(container) {
         const example = event.target.closest('[data-example]');
         if (example) ask(t(example.dataset.example));
     });
+    setUpProposals(container.querySelector('#assistant-proposals'));
     await setUpDocuments(container.querySelector('#assistant-documents'));
 }

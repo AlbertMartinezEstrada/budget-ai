@@ -647,6 +647,46 @@ if (firstImport) {
     await checkPossibleRepeats();
 }
 
+/** Categories proposades: es pot treure i canviar cada una, i només s'envien les marcades. */
+async function checkProposals() {
+    const headers = { 'Access-Control-Allow-Origin': FRONTEND_URL, 'Access-Control-Allow-Credentials': 'true' };
+    const proposal = (id, company, type, category) => ({
+        moviment: { id, data: '2026-09-03', type, cost: 42.5, empresa: company }, categoria: category, motiu: 'Ho dius <i>sempre</i>'
+    });
+    let confirmed = null;
+    await page.route(url => url.pathname.endsWith('/asistente/propostes'), route => route.fulfill({
+        json: [proposal(1, 'La <i>Tasca</i>', 'EXPENSE', 'Menjar i supermercat'), proposal(2, 'Botiga', 'INCOME', 'Menjar i supermercat')], headers
+    }));
+    await page.route(url => url.pathname.endsWith('/asistente/propostes/confirmar'), async (route) => {
+        if (route.request().method() === 'OPTIONS') return route.continue();
+        confirmed = route.request().postDataJSON();
+        return route.fulfill({ json: { aplicades: 1, omeses: 0 }, headers });
+    });
+    await page.click('#proposals-ask');
+    const rows = page.locator('[data-proposal]');
+    await rows.first().waitFor({ timeout: 5000 }).catch(() => fail('les propostes no surten'));
+    if (await rows.locator('i').count()) fail("una proposta s'interpreta com a HTML");
+    for (const row of await rows.all()) {
+        // La segona és una devolució: un ingrés amb categoria de despesa.
+        if (await row.locator('select').inputValue() !== 'Menjar i supermercat') fail('la categoria proposada no surt triada');
+    }
+    for (const theme of ['light', 'dark']) {
+        await setTheme(theme);
+        for (const problem of await page.evaluate(lowContrastTexts)) fail(`poc contrast (${theme}): ${problem}`);
+    }
+    await setTheme('light');
+    await page.locator('#assistant-proposals').screenshot({ path: path.join(RESULTS_DIR, 'assistant-propostes.png') });
+    await rows.nth(1).locator('input').uncheck();
+    const other = await rows.first().locator('select option').first().getAttribute('value');
+    await rows.first().locator('select').selectOption(other);
+    await page.click('#proposals-form button[type="submit"]');
+    await page.waitForFunction(() => document.getElementById('proposals-form').hidden, null, { timeout: 5000 })
+        .catch(() => fail('després de desar, les propostes es queden'));
+    if (JSON.stringify(confirmed) !== JSON.stringify([{ id: 1, categoria: other }])) {
+        fail(`en desar les propostes s'envia: ${JSON.stringify(confirmed)}`);
+    }
+}
+
 /**
  * L'assistent. Aquí no hi ha clau de Gemini, així que la resposta es posa a mà:
  * el que es mira és la pantalla. La pregunta ha d'arribar en l'idioma triat, i
@@ -669,6 +709,8 @@ async function checkAssistant() {
         .catch(() => fail('la resposta de l\'assistent no surt'));
     if (await page.locator('#assistant-log b').count()) fail('la resposta de l\'assistent s\'interpreta com a HTML');
     if (await page.inputValue('#assistant-question')) fail('després de la resposta, la pregunta es queda escrita');
+
+    await checkProposals();
 
     // Els documents: sense clau no se'n pot desar cap de debò.
     const contract = 'contracte <b>gimnàs</b>.pdf';

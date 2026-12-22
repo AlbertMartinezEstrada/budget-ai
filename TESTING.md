@@ -272,6 +272,22 @@ els moviments importats s'indexin sols, que els que ja hi eren s'indexin un sol
 cop, i que editar-ne o esborrar-ne un no deixi l'índex antic. El que troba el
 model de debò no es pot provar sense clau.
 
+### `CategoryProposalsIntegrationTest`
+
+L'agent que proposa categories: la base de dades no canvia fins que es confirma, i
+llavors només en les aprovades. El que s'inventa el model no surt, i un moviment
+classificat mentrestant no es trepitja.
+
+### `EvaluationTest` (`./gradlew evaluationTest`)
+
+Deu preguntes a l'assistent amb el Gemini de debò, sobre `test_bank_statement.csv`.
+No forma part ni de `test` ni d'`integrationTest`, ni s'executa al CI: cal Docker i
+`GEMINI_API_KEY` a l'entorn, i gasta tokens. Un model no respon sempre igual: si
+en falla una, mira la resposta a l'informe abans de tocar res.
+
+`SampleStatementIntegrationTest` comprova, sense clau, que les xifres que s'hi
+esperen són les que donen les eines.
+
 ### `PdfTextReaderTest` i `DocumentsIntegrationTest`
 
 Preguntar als documents, amb un contracte inventat

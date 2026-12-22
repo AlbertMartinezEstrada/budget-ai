@@ -1,6 +1,7 @@
 package com.budgetai.backend.repository;
 
 import com.budgetai.backend.model.Transaction;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
@@ -58,4 +59,36 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long>,
     /** Els traspassos que tenen aquest compte a l'altre costat. Escrita per la mateixa raó. */
     @Query("SELECT transaction FROM Transaction transaction WHERE transaction.counterpartAccount.id = :accountId")
     List<Transaction> findTransfersWithCounterpart(@Param("accountId") Long accountId);
+
+    /** Quants moviments tenen una categoria. */
+    record CategoryUse(String category, long transactions) {}
+
+    /**
+     * Els moviments que ningú ha classificat, del més nou al més antic. Ni els
+     * traspassos ni els dividits: la categoria d'un dividit és la de les parts.
+     */
+    @Query("SELECT transaction FROM Transaction transaction LEFT JOIN transaction.category category"
+            + " WHERE (category IS NULL OR category.name = :uncategorized)"
+            + " AND transaction.counterpartAccount IS NULL"
+            + " AND NOT EXISTS (SELECT part.id FROM TransactionPart part WHERE part.transaction = transaction)"
+            + " ORDER BY transaction.date DESC, transaction.id DESC")
+    List<Transaction> findUncategorized(@Param("uncategorized") String uncategorized, Pageable page);
+
+    /** El mateix criteri que findUncategorized, per a un de sol. */
+    @Query("SELECT transaction FROM Transaction transaction LEFT JOIN transaction.category category"
+            + " WHERE transaction.id = :id AND (category IS NULL OR category.name = :uncategorized)"
+            + " AND transaction.counterpartAccount IS NULL"
+            + " AND NOT EXISTS (SELECT part.id FROM TransactionPart part WHERE part.transaction = transaction)")
+    Optional<Transaction> findUncategorizedById(@Param("id") Long id, @Param("uncategorized") String uncategorized);
+
+    /** Les categories dels moviments amb aquest text a l'empresa o al concepte, de la més feta servir a la menys. */
+    @Query("SELECT new com.budgetai.backend.repository.TransactionRepository$CategoryUse(category.name, count(transaction))"
+            + " FROM Transaction transaction JOIN transaction.category category"
+            + " LEFT JOIN transaction.company company"
+            + " WHERE category.name <> :uncategorized"
+            + " AND (locate(lower(:text), lower(company.name)) > 0"
+            + " OR locate(lower(:text), lower(transaction.originalConcept)) > 0)"
+            + " GROUP BY category.name ORDER BY count(transaction) DESC, category.name")
+    List<CategoryUse> findCategoriesUsedFor(@Param("text") String text, @Param("uncategorized") String uncategorized,
+                                            Pageable page);
 }

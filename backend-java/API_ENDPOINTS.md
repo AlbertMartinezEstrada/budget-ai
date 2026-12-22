@@ -598,6 +598,13 @@ de quien lo envía en `deutors`). Son solo de entrada: no se devuelven.
   `moviment` es el movimiento entero, como en `GET /gastos`. Un texto vacío o de
   más de 200 caracteres es un **400**. Sin clave, 503; si Gemini falla, 502.
 
+- `POST /asistente/propostes` - Propone una categoría para los movimientos que no
+  tienen. **No guarda nada**: `[{"moviment": {…}, "categoria": "Transport", "motiu": "…"}]`.
+  503 sin clave, 502 si Gemini falla
+- `POST /asistente/propostes/confirmar` - Guarda las aprobadas:
+  `[{"id": 12, "categoria": "Transport"}]` → `{"aplicades": 1, "omeses": 0}`. Omite
+  los movimientos que ya tienen categoría; con una categoría que no existe o es un
+  grupo, **400** y no guarda ninguna
 - `GET /documents` - Los documentos a los que se puede preguntar: `[{"nom": "contrato.pdf", "pagines": 3}]`
 - `POST /documents` - Sube un PDF (multipart, campo `file`, máximo 10 MB y 200
   páginas). Uno con el mismo nombre se sustituye. Un fichero que no es un PDF, con
