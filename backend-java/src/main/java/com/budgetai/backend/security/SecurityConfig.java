@@ -1,8 +1,10 @@
 package com.budgetai.backend.security;
 
 import jakarta.servlet.DispatcherType;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -27,6 +29,30 @@ public class SecurityConfig {
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
+    }
+
+    /**
+     * El servidor MCP té la seva cadena, amb el seu token: la cookie de la sessió
+     * no hi val, i el token d'aquí no val per a la resta de l'API.
+     */
+    @Bean
+    @Order(1)
+    public SecurityFilterChain mcpFilterChain(HttpSecurity http,
+                                              @Value("${app.mcp.token}") String mcpToken) throws Exception {
+        return http
+                .securityMatcher("/mcp", "/mcp/**")
+                .cors(cors -> {})
+                .csrf(csrf -> csrf.disable())
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(authorization -> authorization
+                        // La resposta s'envia a trossos: quan acaba, el servidor hi torna a
+                        // passar internament, i el token ja s'ha mirat a l'entrada.
+                        .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
+                        .anyRequest().hasRole("MCP"))
+                .exceptionHandling(exceptions -> exceptions
+                        .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+                .addFilterBefore(new McpTokenFilter(mcpToken), UsernamePasswordAuthenticationFilter.class)
+                .build();
     }
 
     @Bean

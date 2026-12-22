@@ -540,6 +540,7 @@ un fichero con un token y hubo que deshacerlo.
 | [ARQUITECTURA.md](ARQUITECTURA.md) | Cómo funciona todo por dentro |
 | [HISTORIAL.md](HISTORIAL.md) | Los fallos corregidos y por qué existen estas reglas |
 | [AUTENTICACION.md](AUTENTICACION.md) | La sesión y sus límites |
+| [MCP.md](MCP.md) | Consultar los gastos desde Claude Desktop |
 | [TESTING.md](TESTING.md) | Qué cubre cada test |
 | [DESPLIEGUE.md](DESPLIEGUE.md) | Ponerla en un servidor con HTTPS, y las copias cifradas |
 | [COPIAS_DE_SEGURIDAD.md](COPIAS_DE_SEGURIDAD.md) | Copias de la base de datos y cómo restaurarlas |

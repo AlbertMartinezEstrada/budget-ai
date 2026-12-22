@@ -13,6 +13,12 @@
 		-Server
 	}
 
+	# El servidor MCP és per a l'ordinador de casa, no per a internet: amb un sol
+	# token es llegeixen totes les despeses.
+	handle /api/mcp* {
+		respond 404
+	}
+
 	# handle_path treu el /api: el backend rep /gastos, com a casa.
 	handle_path /api/* {
 		request_body {

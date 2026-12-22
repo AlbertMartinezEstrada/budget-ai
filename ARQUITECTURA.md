@@ -266,6 +266,15 @@ pasa al modelo.
 - Un PDF escaneado no tiene texto y se rechaza.
 - Viajan a Gemini el texto entero al subirlo y, en cada pregunta, los trozos.
 
+## El servidor MCP
+
+`POST /mcp` ofrece tres herramientas de solo lectura a asistentes de fuera, como
+Claude Desktop ([MCP.md](MCP.md)). `McpTools` no tiene lógica: llama a
+`ExpenseTools` y a `DocumentService`, los mismos que usa el asistente.
+
+Tiene su propia cadena de seguridad en `SecurityConfig`, con `MCP_TOKEN`: ni la
+cookie de sesión abre `/mcp`, ni el token abre el resto de la API.
+
 ## Presupuestos: coste de vida y caja
 
 ### Categorías en árbol

@@ -37,6 +37,8 @@ GEMINI_API_KEY=tu_clave
 # cuánto se tiene que parecer un movimiento para salir en la búsqueda (0 a 1)
 # GEMINI_CHAT_MODEL=gemini-3.5-flash-lite
 # SEARCH_MIN_SIMILARITY=0.6
+# Opcional: consultar los gastos desde Claude Desktop (MCP.md)
+# MCP_TOKEN=cadena_aleatoria_de_32_caracteres_minimo
 
 # Autenticación (obligatorio: sin esto el backend no arranca)
 AUTH_USERNAME=tu_usuario
@@ -87,6 +89,7 @@ Se ejecutan solos en cada push y cada pull request. Ver [TESTING.md](TESTING.md)
 | [AGENTS.md](AGENTS.md) | Contexto y reglas del proyecto para asistentes de IA |
 | [ARQUITECTURA.md](ARQUITECTURA.md) | Cómo funciona todo por dentro |
 | [AUTENTICACION.md](AUTENTICACION.md) | El inicio de sesión, configuración y limitaciones |
+| [MCP.md](MCP.md) | Consultar los gastos desde Claude Desktop |
 | [DESPLIEGUE.md](DESPLIEGUE.md) | Ponerla en un servidor con HTTPS, y las copias cifradas |
 | [TESTING.md](TESTING.md) | Qué cubre cada test y por qué |
 | [HISTORIAL.md](HISTORIAL.md) | Los fallos que se han corregido y cómo |

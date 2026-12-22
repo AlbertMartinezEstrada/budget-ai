@@ -74,6 +74,9 @@ public class DocumentService {
 
     public record DocumentAnswer(@JsonProperty("resposta") String answer, @JsonProperty("fonts") List<Source> sources) {}
 
+    /** Un tros de document que s'assembla al que es busca. */
+    public record DocumentFragment(String document, int page, String text) {}
+
     /** El que respon el model. Les fonts es comproven abans d'ensenyar-les. */
     record ModelAnswer(String answer, List<Citation> sources) {}
 
@@ -138,11 +141,7 @@ public class DocumentService {
         // Sense mínim de semblança: que no hi hagi la resposta ho ha de dir el
         // model amb els trossos al davant, no un llindar.
         QuestionAnswerAdvisor documents = QuestionAnswerAdvisor.builder(vectorStore)
-                .searchRequest(SearchRequest.builder()
-                        .topK(FRAGMENTS_PER_QUESTION)
-                        .similarityThresholdAll()
-                        .filterExpression("kind == 'document'")
-                        .build())
+                .searchRequest(documentFragments().build())
                 .promptTemplate(QUESTION_WITH_CONTEXT)
                 .build();
         ResponseEntity<ChatResponse, ModelAnswer> response = ChatClient.create(chatModel)
@@ -158,14 +157,37 @@ public class DocumentService {
         return Optional.of(new DocumentAnswer(answer.answer(), verified(answer.sources(), response.response())));
     }
 
+    /** Els trossos que més s'assemblen a un text, sense cap model que els interpreti; buit si no hi ha embeddings. */
+    public Optional<List<DocumentFragment>> search(String text) {
+        String wanted = AssistantService.requireQuestion(text);
+        return Optional.ofNullable(vectorStores.getIfAvailable()).map(vectorStore ->
+                vectorStore.similaritySearch(documentFragments().query(wanted).build()).stream()
+                        .map(document -> new DocumentFragment(nameOf(document), pageOf(document), document.getText()))
+                        .toList());
+    }
+
+    private static SearchRequest.Builder documentFragments() {
+        return SearchRequest.builder()
+                .topK(FRAGMENTS_PER_QUESTION)
+                .similarityThresholdAll()
+                .filterExpression("kind == 'document'");
+    }
+
+    private static String nameOf(Document document) {
+        return (String) document.getMetadata().get("document_name");
+    }
+
+    private static int pageOf(Document document) {
+        return ((Number) document.getMetadata().get("page")).intValue();
+    }
+
     /** De les fonts que cita el model, les que de debò li havien arribat: una d'inventada no surt. */
     private static List<Source> verified(List<Citation> cited, ChatResponse response) {
         if (cited == null || response == null) return List.of();
         List<Document> retrieved = response.getMetadata()
                 .getOrDefault(QuestionAnswerAdvisor.RETRIEVED_DOCUMENTS, List.<Document>of());
         Set<Citation> given = retrieved.stream()
-                .map(document -> new Citation((String) document.getMetadata().get("document_name"),
-                        ((Number) document.getMetadata().get("page")).intValue()))
+                .map(document -> new Citation(nameOf(document), pageOf(document)))
                 .collect(Collectors.toSet());
         return cited.stream().distinct().filter(given::contains)
                 .map(citation -> new Source(citation.document(), citation.page()))

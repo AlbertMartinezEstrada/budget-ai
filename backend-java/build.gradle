@@ -58,6 +58,8 @@ dependencies {
     // els trossos que hi tenen a veure.
     implementation 'org.springframework.ai:spring-ai-pdf-document-reader'
     implementation 'org.springframework.ai:spring-ai-vector-store-advisor'
+    // El servidor MCP: altres assistents (Claude Desktop) consulten les despeses.
+    implementation 'org.springframework.ai:spring-ai-starter-mcp-server-webmvc'
     // Guava arriba de rebot, pel client de Google GenAI, i en una versió amb
     // vulnerabilitats conegudes (fins a la 33.7.1). Cap BOM dels que fem servir
     // no la fixa: s'apuja aquí. Quan el client en porti una de bona, sobra.

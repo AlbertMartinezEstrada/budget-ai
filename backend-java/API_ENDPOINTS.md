@@ -612,6 +612,9 @@ de quien lo envía en `deutors`). Son solo de entrada: no se devuelven.
   ```
   Si los documentos no lo dicen, la respuesta lo dice y `fonts` va vacío.
 
+- `POST /mcp` - Servidor MCP (Streamable HTTP) con tres herramientas de lectura. No
+  usa la sesión sino `Authorization: Bearer <MCP_TOKEN>`. Ver [MCP.md](../MCP.md).
+
 ---
 
 ## 🎨 **Frontend Integration Notes**
