@@ -528,6 +528,15 @@ async function checkPossibleRepeats() {
         name: 'marc.csv', mimeType: 'text/csv',
         buffer: Buffer.from('Fecha;Concepto;Importe\n02/03/2026;COMPRA BOTIGA 118;-45,67 EUR\n03/03/2026;FORN;-3,20 EUR\n')
     };
+    // Sense clau no hi ha IA: la resposta es completa amb el que hi posaria
+    // quan no n'està segura, per veure com ho ensenya la revisió.
+    await page.route(url => url.pathname.endsWith('/upload-csv'), async (route) => {
+        const response = await route.fetch();
+        const body = await response.json();
+        const bakery = body.data?.find(line => Number(line.cost) === 3.2);
+        if (bakery) Object.assign(bakery, { categoria: 'Menjar i supermercat', categoria_dubtosa: true });
+        await route.fulfill({ response, json: body });
+    }, { times: 1 });
     if (await uploadSampleStatement(statement) !== 'revisió') {
         fail('l\'extracte de març no arriba a la revisió');
         return;
@@ -542,6 +551,10 @@ async function checkPossibleRepeats() {
         await page.screenshot({ path: path.join(RESULTS_DIR, `upload-${theme}-repetit.png`) });
     }
     await setTheme('light');
+    const bakery = page.locator(`#review-body tr[data-index="${await reviewRowOf(/3[.,]20/)}"]`);
+    if (await bakery.locator('.doubtful-category').count() !== 1) fail('la revisió no avisa d\'una categoria que la IA no té clara');
+    await bakery.locator('select[name="categoria"]').selectOption({ index: 1 });
+    if (await bakery.locator('.doubtful-category').count() !== 0) fail('en triar la categoria, l\'avís del dubte no desapareix');
     await row.locator('input[name="inclos"]').check();
     await page.click('#confirm-review');
     await page.waitForFunction(() => /✅/.test(document.getElementById('upload-status')?.textContent || ''), null, { timeout: 30000 });

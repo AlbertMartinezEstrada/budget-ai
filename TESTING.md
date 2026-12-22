@@ -244,10 +244,16 @@ decidir empresa, categoria i descripció; l'import, la data, el tipus i el hash
 de verificació no es toquen mai. Es cobreix el cas en què retorna un nombre de
 files diferent del que se li ha enviat.
 
-També la crida a Gemini, amb un servidor simulat (`MockRestServiceServer`): que
-la clau vagi a la capçalera `x-goog-api-key` i no a l'adreça, i que si Gemini
-falla o respon amb una forma inesperada la importació continuï amb els
-moviments tal com eren, sense classificar.
+El model és fals (`support/FakeChatModel`). Si falla, o respon amb una forma
+inesperada, la importació continua amb els moviments tal com eren, sense
+classificar. També que una categoria amb poca confiança quedi marcada per
+revisar, i que un concepte amb claus (`{}`) no tombi la petició: Spring AI
+prendria el text per una plantilla.
+
+### `GeminiClientConfigTest`
+
+Que amb clau Spring AI faci servir el nostre client, que té límit de temps, i
+que sense clau no se'n creï cap. No es connecta enlloc.
 
 ### `AssistantServiceTest` i `ChatModelWithoutKeyTest`
 

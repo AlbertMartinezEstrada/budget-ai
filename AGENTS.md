@@ -377,7 +377,10 @@ Gemini solo puede fijar empresa, categoría y descripción. **El importe, la
 fecha, el tipo y el hash de verificación se conservan siempre del CSV.**
 
 Si devuelve un número de filas distinto del enviado, se descarta la
-clasificación entera. Sin `GEMINI_API_KEY` la importación funciona igual, sin
+clasificación entera. La respuesta llega con Spring AI como una lista del record
+`TransactionClassification`, que no tiene ni importe ni fecha: lo que no está no
+se puede aplicar por error. Si la confianza en la categoría es baja (< 0,6), la
+revisión pide comprobarla (`categoria_dubtosa`, que no se guarda). Sin `GEMINI_API_KEY` la importación funciona igual, sin
 clasificar, y el resto del backend también: sin clave, Spring AI se queda sin
 modelo de chat (`config/ChatModelWithoutKey`) y el asistente dice que no está
 configurado.

@@ -98,6 +98,15 @@ configurado si no hay. Al añadir otro modelo de Spring AI (los embeddings de la
 semana 4, por ejemplo), comprueba que sin clave sigue arrancando: tiene su
 propio `spring.ai.model.*`.
 
+**Cada llamada a Gemini tiene un límite de 120 segundos y tres intentos.** El
+cliente que crea Spring AI no tiene límite de tiempo, así que lo crea
+`config/GeminiClientConfig`. En los tests, el modelo es `support/FakeChatModel`:
+nunca se llama a Google.
+
+**Un texto que venga de un movimiento no va a `ChatClient.user(String)`**, que
+lo trata como una plantilla: un `{` en el concepto rompe la petición. Va en un
+`Prompt` o como parámetro.
+
 **CORS está centralizado** en `config/CorsConfig`. No pongas `@CrossOrigin` en
 los controllers; los ocho lo tenían con `origins = "*"` y se quitó.
 

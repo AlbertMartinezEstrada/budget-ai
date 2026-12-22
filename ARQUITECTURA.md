@@ -198,8 +198,11 @@ La columna además tiene una restricción de unicidad en la base de datos, como
 
 ### Qué puede decidir la IA, y qué no
 
-Gemini recibe la lista de movimientos y devuelve empresa, categoría y
-descripción. **Solo eso se aplica.** El importe, la fecha, el tipo y el hash se
+Gemini recibe la lista de movimientos (con `ChatClient`, de Spring AI) y devuelve
+empresa, categoría, descripción y cuánto confía en la categoría. Spring AI añade
+al mensaje el esquema del record `TransactionClassification` y convierte la
+respuesta. **Solo eso se aplica**; con una confianza baja, la revisión pide
+comprobar la categoría. El importe, la fecha, el tipo y el hash se
 conservan siempre del CSV original.
 
 Si la IA devuelve un número de filas distinto del que se le envió, el

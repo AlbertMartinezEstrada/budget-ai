@@ -186,6 +186,16 @@ public class Transaction {
     private PossibleRepeat possibleRepeat;
 
     /**
+     * En revisar un extracte, si la IA no estava segura de la categoria que
+     * proposa. No es desa: un cop confirmat, la categoria és la de l'usuari.
+     */
+    @Transient
+    @JsonProperty(value = "categoria_dubtosa", access = JsonProperty.Access.READ_ONLY)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private Boolean doubtfulCategory;
+
+    /**
      * En importar: aquest pagament és una despesa compartida (SharedExpense).
      * Només es llegeix de la petició; el que en queda són les parts i el deute.
      */
