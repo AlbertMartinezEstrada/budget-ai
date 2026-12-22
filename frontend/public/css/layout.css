@@ -7,13 +7,20 @@
 /* Sidebar */
 .sidebar {
     width: 280px;
+    flex-shrink: 0;
+    overflow-y: auto;
     background-color: var(--bg-sidebar);
     color: var(--text-inverse);
     display: flex;
     flex-direction: column;
     padding: var(--app-spacing-md);
     border-right: 1px solid var(--border-color);
-    transition: width 0.3s ease;
+}
+
+/* El botó que obre el menú, el que el tanca i el fons enfosquit: només al
+   mòbil (al final d'aquest fitxer). */
+.menu-open, .menu-close, .menu-backdrop {
+    display: none;
 }
 
 .sidebar-header {
@@ -77,6 +84,7 @@
 /* Main Content */
 .main-content {
     flex: 1;
+    min-width: 0; /* Una taula ampla es desplaça a dins, no eixampla la pàgina. */
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -132,4 +140,80 @@
     font-size: 1rem;
     font-weight: 600;
     color: var(--text-secondary);
+}
+
+/*
+ * Al mòbil, la barra lateral és un menú que s'obre per sobre de la pàgina
+ * (mobileMenu.js). El límit és el "md" de Tailwind, el mateix que fan servir
+ * les vistes; a 768 px, la barra i el contingut ja hi caben.
+ */
+@media (max-width: 767.98px) {
+    .app-container {
+        height: 100dvh; /* 100vh compta la barra del navegador i tapa el final. */
+    }
+
+    .sidebar {
+        position: fixed;
+        inset: 0 auto 0 0;
+        z-index: 60; /* Per sobre dels formularis de les vistes (z-50). */
+        width: min(280px, 85vw);
+        padding: var(--app-spacing-sm);
+        transform: translateX(-100%);
+        /* Plegat no ha de rebre el focus ni sortir a un lector de pantalla. */
+        visibility: hidden;
+        transition: transform 0.2s ease, visibility 0.2s;
+    }
+
+    .sidebar.open {
+        transform: none;
+        visibility: visible;
+    }
+
+    .sidebar-header {
+        margin-bottom: var(--app-spacing-sm);
+        padding-right: 2.75rem; /* El lloc del botó de tancar. */
+    }
+
+    .sidebar .nav-links {
+        padding-inline: 0;
+    }
+
+    .menu-open, .menu-close {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        width: 2.75rem; /* 44 px: es pot encertar amb el dit. */
+        height: 2.75rem;
+        border: 0;
+        border-radius: var(--app-radius-md);
+        background: transparent;
+        cursor: pointer;
+    }
+
+    .menu-close {
+        position: absolute;
+        top: var(--app-spacing-xs);
+        right: var(--app-spacing-xs);
+        color: #e2e8f0; /* Slate 200: la barra és fosca en tots dos temes. */
+    }
+
+    .sidebar.open + .menu-backdrop {
+        display: block;
+        position: fixed;
+        inset: 0;
+        z-index: 55;
+        background-color: rgba(0, 0, 0, 0.5);
+    }
+
+    /* A la capçalera, només les icones: el nom de cada botó és al seu title. */
+    .top-bar-label, .hidden-mobile {
+        display: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sidebar {
+        transition: none;
+    }
 }

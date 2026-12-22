@@ -13,6 +13,7 @@ import { initTransfers } from './features/transfers/Transfers.js';
 import { initRecurring } from './features/recurring/RecurringTransactions.js';
 import { initAnalytics } from './features/analytics/Analytics.js';
 import { initSettings } from './features/settings/Settings.js';
+import { setUpMobileMenu } from './mobileMenu.js';
 import { t, useLanguage, preferredLanguage, translatePage, REFERENCE_LANGUAGE } from './i18n.js';
 
 const VIEWS = [
@@ -124,6 +125,7 @@ async function startApp() {
     // globals només s'han d'enganxar una vegada.
     if (!listenersAttached) {
         listenersAttached = true;
+        setUpMobileMenu();
 
         // Delegació a tot el document: abans només s'enganxaven els listeners
         // als enllaços que existien en carregar la pàgina, així que qualsevol

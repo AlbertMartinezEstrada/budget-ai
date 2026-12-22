@@ -12,6 +12,7 @@ import { setUpSplitEditor } from './SplitEditor.js';
 import { setUpSharedExpenseEditor, setUpRepaymentPicker } from './SharedExpenseEditor.js';
 import { canShare, canRepay, repaymentCandidates, openSharedExpenseDebts } from '../../sharedExpense.js';
 import { t, formatDate, formatMonth as monthAndYear } from '../../i18n.js';
+import { latestRequest } from '../../latestRequest.js';
 
 /**
  * Ingrés o despesa.
@@ -28,6 +29,7 @@ const typeOf = (transaction) => TYPES[transaction.type] ? transaction.type : 'EX
 
 let currentSortMode = 'month-desc';
 let currentTransactions = [];
+const startListRequest = latestRequest();
 // Per posar nom a l'etiqueta dels moviments vinculats: el moviment només porta
 // l'identificador del deute.
 let debtsById = new Map();
@@ -110,7 +112,7 @@ export async function initTransactions(container) {
                 </div>
             </div>
             <div class="table-responsive">
-                <table class="table table-hover">
+                <table class="table table-hover transactions-table">
                     <thead>
                         <tr>
                             <th>${t('table.date')}</th>
@@ -237,13 +239,16 @@ export async function initTransactions(container) {
         companySelect.appendChild(option);
     });
 
+    const isLatest = startListRequest();
     try {
         const initialTransactions = await getTransactions();
+        if (!isLatest()) return;
         currentTransactions = initialTransactions;
         populateMonthOptions(initialTransactions);
         updateSortButton();
         renderTable(initialTransactions, currentSortMode);
     } catch (error) {
+        if (!isLatest()) return;
         console.error('Error loading initial transactions:', error);
         document.getElementById('transaction-count').textContent = '0';
         updateSortButton();
@@ -668,6 +673,7 @@ function todayInputValue() {
 }
 
 async function loadData() {
+    const isLatest = startListRequest();
     const categoryId = document.getElementById('filter-category').value;
     const companyId = document.getElementById('filter-company').value;
     const accountId = document.getElementById('filter-account').value;
@@ -687,9 +693,11 @@ async function loadData() {
 
     try {
         const transactions = await getTransactions(filters);
+        if (!isLatest()) return;
         currentTransactions = transactions;
         renderTable(transactions, currentSortMode);
     } catch (error) {
+        if (!isLatest()) return;
         console.error('Error loading transactions:', error);
         currentTransactions = [];
         document.getElementById('transaction-count').textContent = '0';
@@ -884,7 +892,7 @@ function partsToggle(transaction, expanded) {
 /** Una part, just a sota del seu moviment. */
 function buildPartRow(part, style) {
     return `
-        <tr class="text-sm">
+        <tr class="text-sm part-row">
             <td></td>
             <td></td>
             <td></td>

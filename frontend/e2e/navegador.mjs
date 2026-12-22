@@ -510,15 +510,25 @@ async function settleDinnerByHand() {
  */
 async function checkMonthTotals() {
     await openView('budgets', 'light');
-    // Cada canvi del selector carrega el seu mes: si se'n fan dos de seguida,
-    // el que respon l'últim és el que es pinta. S'espera que acabi el primer.
+    // L'any i tot seguit el mes, sense esperar: són dues càrregues, i encara
+    // que la primera respongui més tard s'ha de pintar el mes triat. Es fa
+    // tardar la del mes d'abans per provar-ho sempre i no quan toqui.
+    const currentMonth = await page.inputValue('#budget-month');
+    if (currentMonth !== '2') {
+        await page.route(url => url.pathname.endsWith('/budgets/monthly-summary') && url.searchParams.get('month') === currentMonth,
+            async route => {
+                await new Promise(resolve => setTimeout(resolve, 1500));
+                await route.continue();
+            });
+    }
+    await page.selectOption('#budget-year', '2025');
     await page.selectOption('#budget-year', '2026');
-    await waitForQuietNetwork();
     await Promise.all([
         page.waitForResponse(response => response.url().includes('/budgets/monthly-summary') && response.url().includes('month=2')),
         page.selectOption('#budget-month', '2')
     ]);
     await waitForQuietNetwork();
+    await page.unrouteAll({ behavior: 'wait' });
     const rows = await page.$$eval('#budget-totals tr[data-total]', found => found.map(row => row.dataset.total));
     if (rows.join(' ') !== 'INCOME FIXED VARIABLE SPENT SAVINGS') fail(`el resum del mes té les files ${rows.join(', ')}`);
     // La tercera columna és el real; els dígits no depenen de l'idioma.
@@ -565,6 +575,93 @@ if (firstImport) {
 for (const theme of ['light', 'dark']) {
     for (const entry of VIEWS) await checkView(entry, theme);
 }
+
+// ---- Al mòbil ----
+const DESKTOP = { width: 1300, height: 1000 };
+// 667 px d'alt i no 844: el teclat i les barres del navegador en treuen un tros.
+const PHONE = { width: 390, height: 667 };
+
+/**
+ * El que surt de la pantalla del mòbil i no s'hi pot arribar: el contingut més
+ * ample que la finestra o un formulari que en sobresurt. Una taula dins d'un
+ * bloc que es desplaça de costat sí que val.
+ */
+function offScreenOnPhone() {
+    const scrollsSideways = (element) => {
+        for (let node = element.parentElement; node && node.id !== 'main-content'; node = node.parentElement) {
+            if (['auto', 'scroll'].includes(getComputedStyle(node).overflowX)) return true;
+        }
+        return false;
+    };
+    const describe = (element) => `${element.tagName.toLowerCase()}${element.id ? `#${element.id}` : ''}`
+        + ` «${(element.innerText || element.value || '').trim().replace(/\s+/g, ' ').slice(0, 30)}»`;
+    const outside = [...document.querySelectorAll('.top-bar *, #main-content *')].filter(element => {
+        const box = element.getBoundingClientRect();
+        if (box.width === 0 || box.height === 0) return false;
+        const style = getComputedStyle(element);
+        if (style.visibility === 'hidden' || element.closest('.material-symbols-outlined, svg, option')) return false;
+        return (box.right > window.innerWidth + 1 || box.left < -1) && !scrollsSideways(element);
+    });
+    // Només el de fora de tot: si un bloc sobresurt, tots els seus fills també.
+    return outside.filter(element => !outside.includes(element.parentElement)).slice(0, 5)
+        .map(element => `no hi cap: ${describe(element)}, fins a ${Math.round(element.getBoundingClientRect().right)} px`);
+}
+
+/** El formulari obert s'ha de poder veure sencer, encara que calgui desplaçar-lo. */
+function unreachableFormParts() {
+    const overlay = [...document.querySelectorAll('[id$="-modal"]')].find(modal => modal.offsetParent !== null
+        || getComputedStyle(modal).display !== 'none');
+    if (!overlay) return [];
+    const problems = [];
+    const panel = overlay.firstElementChild;
+    const box = panel.getBoundingClientRect();
+    const scrolls = [overlay, panel].some(element => ['auto', 'scroll'].includes(getComputedStyle(element).overflowY));
+    if ((box.top < 0 || box.bottom > window.innerHeight + 1) && !(scrolls && box.top >= 0)) {
+        problems.push(`el formulari #${overlay.id} va de ${Math.round(box.top)} a ${Math.round(box.bottom)} px i no s'hi arriba`);
+    }
+    return problems;
+}
+
+/** El menú: plegat d'entrada, s'obre amb el botó i es tanca triant una vista o amb Escape. */
+async function checkMobileMenu() {
+    currentStep = 'mòbil · menú';
+    await openView('dashboard', 'light');
+    if (await page.isVisible('#sidebar')) fail('el menú surt obert en entrar');
+    await page.click('#menu-open');
+    await page.waitForSelector('#sidebar', { state: 'visible' });
+    for (const theme of ['light', 'dark']) {
+        await setTheme(theme);
+        for (const problem of await page.evaluate(lowContrastTexts)) fail(`poc contrast (${theme}): ${problem}`);
+        await page.screenshot({ path: path.join(RESULTS_DIR, `mobil-menu-${theme}.png`) });
+    }
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#sidebar', { state: 'hidden' });
+    if (!await page.evaluate(() => document.activeElement?.id === 'menu-open')) fail('en tancar el menú, el focus no torna al botó');
+
+    await page.click('#menu-open');
+    await page.click('#sidebar [data-view="debts"]');
+    await page.waitForSelector('#sidebar', { state: 'hidden' });
+    await page.waitForSelector('#add-debt-btn');
+    if (await page.evaluate(() => document.getElementById('main').inert)) fail('amb el menú tancat, la pàgina no respon');
+    await waitForQuietNetwork();
+}
+
+await page.setViewportSize(PHONE);
+await checkMobileMenu();
+for (const { view, formButton } of VIEWS) {
+    currentStep = `${view} · mòbil`;
+    await openView(view, 'light');
+    for (const problem of await page.evaluate(offScreenOnPhone)) fail(problem);
+    await page.screenshot({ path: path.join(RESULTS_DIR, `${view.replace('/', '-')}-mobil.png`) });
+    if (!formButton) continue;
+    currentStep = `${view} · mòbil · formulari`;
+    await page.click(formButton);
+    await page.waitForTimeout(300);
+    for (const problem of await page.evaluate(offScreenOnPhone)) fail(problem);
+    for (const problem of await page.evaluate(unreachableFormParts)) fail(problem);
+    await page.screenshot({ path: path.join(RESULTS_DIR, `${view}-mobil-formulari.png`) });
+}
+await page.setViewportSize(DESKTOP);
 
 // ---- Cada idioma ----
 

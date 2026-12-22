@@ -197,7 +197,8 @@ function handwrittenTexts(source) {
         .split('\n').filter(line => !/^\s*console\.(log|warn|error)\(/.test(line)).join('\n')
         // El que posa data-i18n se substitueix en carregar: el text de dins és el de reserva.
         .replace(/<(\w+)([^>]*\sdata-i18n="[^"]+"[^>]*)>[^<]*<\/\1>/g, '<$1$2></$1>')
-        .replace(/\stitle="[^"]*"([^>]*data-i18n-title=)/g, '$1');
+        .replace(/\stitle="[^"]*"([^>]*data-i18n-title=)/g, '$1')
+        .replace(/\saria-label="[^"]*"([^>]*data-i18n-aria-label=)/g, '$1');
     const found = [];
     // El text entre una etiqueta i la següent. Si hi ha una cometa invertida
     // pel mig, s'ha sortit de la plantilla i el que hi ha és codi.
