@@ -258,6 +258,24 @@ jobs:
       - name: Construir el frontend
         run: docker build -t budget-ai-frontend:ci ./frontend
 
+      # La de producció (docker-compose.prod.yml): que construeixi, que Caddy
+      # entengui la seva configuració i que el compose sigui vàlid.
+      - name: Construir i comprovar la configuració de producció
+        env:
+          APP_DOMAIN: finances.example
+          DB_NAME: budget
+          DB_USER: budget
+          DB_PASSWORD: budget
+          AUTH_USERNAME: prova
+          JWT_SECRET: clau-de-prova-del-ci-prou-llarga-per-a-hmac-sha256
+        run: |
+          docker compose -f docker-compose.prod.yml config --quiet
+          docker build -t budget-ai-caddy:ci -f frontend/Dockerfile.prod ./frontend
+          docker run --rm -e APP_DOMAIN budget-ai-caddy:ci caddy validate --config /etc/caddy/Caddyfile
+
+      - name: Revisar els scripts del servidor
+        run: shellcheck --severity=warning scripts/*.sh
+
       # Que construeixin no vol dir que funcionin. El backend copiava dos jars
       # al mateix nom i es quedava el bo per ordre alfabètic.
       - name: Comprovar el backend (un sol jar, sense root)

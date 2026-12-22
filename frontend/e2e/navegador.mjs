@@ -34,7 +34,8 @@ const DINNER_DEBTORS = ['Marta', 'Joan', 'Pau'];
 // Un deute a quotes inventat, i la compra de l'extracte (AMAZON, 120,50 €) que en paga la primera.
 const INSTALMENT_DEBT = 'Consola a terminis';
 const INSTALMENT_AMOUNT = /\b120[,.]50\b/;
-const BACKEND_URL = FRONTEND_URL.replace(/:\d+$/, ':8000');
+// Com backendUrl() d'api.js: sense port és la configuració de producció, amb l'API a /api.
+const BACKEND_URL = /:\d+$/.test(FRONTEND_URL) ? FRONTEND_URL.replace(/:\d+$/, ':8000') : `${FRONTEND_URL}/api`;
 
 /** Els missatges del backend de cada idioma: han d'arribar en el de la pantalla. */
 const BACKEND_MESSAGES = Object.fromEntries(LANGUAGES.map(({ code }) => [code, parseProperties(fs.readFileSync(
@@ -75,7 +76,9 @@ const fail = (message) => failures.push(`[${currentStep}] ${message}`);
 
 fs.mkdirSync(RESULTS_DIR, { recursive: true });
 const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
-const page = await browser.newPage({ viewport: { width: 1300, height: 1000 } });
+// Per provar la configuració de producció en local: el certificat de Caddy per a localhost no és de confiança.
+const CONTEXT_OPTIONS = { ignoreHTTPSErrors: process.env.E2E_CERTIFICAT_LOCAL === 'si' };
+const page = await browser.newPage({ ...CONTEXT_OPTIONS, viewport: { width: 1300, height: 1000 } });
 
 // Les confirmacions (desar la importació) s'accepten.
 page.on('dialog', dialog => dialog.accept());
@@ -769,7 +772,7 @@ for (const { code } of [...LANGUAGES].reverse()) {
 
 // ---- Sessions: sortir i «tancar les altres» les tanquen de debò ----
 currentStep = 'sessions · tancar les altres';
-const otherBrowser = await browser.newContext();
+const otherBrowser = await browser.newContext(CONTEXT_OPTIONS);
 const otherPage = await otherBrowser.newPage();
 if (await logIn(otherPage) !== 200) fail('el segon navegador no ha pogut entrar');
 await openView('settings', 'light');
@@ -793,7 +796,7 @@ await Promise.all([
     page.click('#logout-btn')
 ]);
 await page.waitForSelector('#login-password', { state: 'visible' });
-const copiedBrowser = await browser.newContext();
+const copiedBrowser = await browser.newContext(CONTEXT_OPTIONS);
 await copiedBrowser.addCookies([sessionCookie]);
 if (!await asksToLogIn(await copiedBrowser.newPage())) fail('una còpia de la cookie continua entrant després de sortir');
 await copiedBrowser.close();

@@ -708,6 +708,19 @@ navegador tallava en canviar de vista (ara `ApiErrorHandlerTest` ho vigila).
 Comprovada trencant coses a propòsit: amb aquell error de pujada, o traient
 una regla de `dark.css`, falla i diu on.
 
+### `frontend/test/deployment.test.js`
+
+La configuració de producció, que no es veu fins que es desplega. Que la pàgina
+trobi el backend segons com s'ha obert (port 8000 a casa, `/api` al servidor),
+que Caddy enviï la mateixa política de seguretat i les mateixes capçaleres que
+`index.js`, que només Caddy tingui ports oberts, i que la cookie sigui sempre
+`Secure`. El CI, a més, construeix la imatge i valida el `Caddyfile`. Que cada
+variable del backend hi arribi ho mira `DockerComposeEnvironmentTest`, als dos
+fitxers de compose.
+
+Per passar la prova de navegador contra aquesta configuració en local, amb
+`APP_DOMAIN=localhost`: `E2E_FRONTEND_URL=https://localhost E2E_CERTIFICAT_LOCAL=si`.
+
 ## Què NO cobreixen
 
 - **La interfície es comprova per fora**: la prova de navegador mira que cada

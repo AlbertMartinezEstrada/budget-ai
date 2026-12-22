@@ -29,8 +29,11 @@ usa `AUTH_PASSWORD_HASH` con un hash BCrypt, que tiene prioridad sobre la
 contraseña en claro:
 
 ```bash
-AUTH_PASSWORD_HASH=$2a$10$...
+AUTH_PASSWORD_HASH='$2a$10$...'
 ```
+
+Con las comillas simples: sin ellas, Docker Compose toma cada `$` por una
+variable y el hash llega cortado.
 
 En ambos casos la comparación se hace siempre contra un hash BCrypt; la
 diferencia es solo si la contraseña en claro llega a tocar el disco.
@@ -127,12 +130,14 @@ pantalla de entrada. El identificador de las sesiones no sale de la API.
   cierran el login para todo el mundo, con el mismo bloqueo que crece. En el
   día a día no se llega.
 
-  - **La IP es la de la conexión**, nunca la cabecera `X-Forwarded-For`: no hay
-    proxy delante y cualquiera podría inventársela para empezar de cero en cada
-    intento. Si algún día se pone uno (Caddy, en el servidor), hay que decirle a
-    Spring cuál es de confianza (`server.forward-headers-strategy=native` y
-    `server.tomcat.remoteip.internal-proxies` con su IP y nada más): las redes
-    privadas que acepta por defecto incluyen la wifi de casa.
+  - **La IP es la de la conexión**, nunca la cabecera `X-Forwarded-For`: en casa
+    no hay proxy delante y cualquiera podría inventársela para empezar de cero en
+    cada intento. En el servidor sí lo hay (Caddy), y la IP de la conexión sería
+    siempre la suya: cinco fallos de cualquiera dejarían fuera a todos. Por eso
+    `docker-compose.prod.yml`, y solo él, pone
+    `SERVER_FORWARD_HEADERS_STRATEGY=native`. Es seguro porque al backend no se
+    llega sin pasar por Caddy, que descarta la cabecera que envíe el cliente. No
+    lo pongas en casa, donde el puerto 8000 está abierto a la wifi.
   - **Una IPv6 cuenta por su bloque /64**, que es lo que tiene una sola
     conexión: contándolas una a una, bastaría con cambiar los últimos dígitos.
   - **Memoria acotada.** Como mucho se recuerdan 10.000 direcciones, y una que

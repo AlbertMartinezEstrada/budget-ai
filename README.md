@@ -69,9 +69,9 @@ docker compose logs -f backend         # ver logs
 ## Tests
 
 ```bash
-cd backend-java && ./gradlew test              # 61 unitarios, sin Docker
-cd backend-java && ./gradlew integrationTest   # 26, requieren Docker
-cd frontend && npm test                        # 17
+cd backend-java && ./gradlew test              # unitarios, sin Docker
+cd backend-java && ./gradlew integrationTest   # de integración, requieren Docker
+cd frontend && npm test
 ```
 
 Se ejecutan solos en cada push y cada pull request. Ver [TESTING.md](TESTING.md).
@@ -83,6 +83,7 @@ Se ejecutan solos en cada push y cada pull request. Ver [TESTING.md](TESTING.md)
 | [AGENTS.md](AGENTS.md) | Contexto y reglas del proyecto para asistentes de IA |
 | [ARQUITECTURA.md](ARQUITECTURA.md) | Cómo funciona todo por dentro |
 | [AUTENTICACION.md](AUTENTICACION.md) | El inicio de sesión, configuración y limitaciones |
+| [DESPLIEGUE.md](DESPLIEGUE.md) | Ponerla en un servidor con HTTPS, y las copias cifradas |
 | [TESTING.md](TESTING.md) | Qué cubre cada test y por qué |
 | [HISTORIAL.md](HISTORIAL.md) | Los fallos que se han corregido y cómo |
 | [backend-java/API_ENDPOINTS.md](backend-java/API_ENDPOINTS.md) | Referencia de endpoints |

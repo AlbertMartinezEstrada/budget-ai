@@ -1,0 +1,111 @@
+# L'aplicació en un servidor obert a internet. Guia: DESPLIEGUE.md.
+#
+# Al .env del servidor hi va COMPOSE_FILE=docker-compose.prod.yml: així
+# "docker compose ..." i els scripts (restore.sh, migrate.sh) fan servir
+# aquest fitxer sense haver-ho de dir cada vegada.
+#
+# Diferències amb docker-compose.yml, que és el de casa:
+#   - Només Caddy té ports oberts. El backend i la base de dades no són
+#     accessibles des de fora ni des del mateix servidor.
+#   - HTTPS, amb el certificat de Let's Encrypt que Caddy demana i renova sol.
+#   - Cap volum amb codi: el que corre és el que hi ha a les imatges.
+#   - Si falta una variable important, no arrenca i diu quina.
+name: budget-ai-prod
+
+x-comu: &comu
+  restart: unless-stopped
+  security_opt:
+    - no-new-privileges:true
+  # Sense límit, els registres creixen fins a omplir el disc del servidor.
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "5"
+
+services:
+  db:
+    <<: *comu
+    image: postgres:17
+    # El nom que fan servir els scripts de còpies i migracions.
+    container_name: budget_db
+    environment:
+      POSTGRES_USER: ${DB_USER:?falta DB_USER al .env}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?falta DB_PASSWORD al .env}
+      POSTGRES_DB: ${DB_NAME:?falta DB_NAME al .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./backend-java/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    networks: [dades]
+    # Per TCP (-h) i no pel socket: mentre init.sql s'executa, el servidor
+    # provisional només escolta al socket i ja semblaria a punt.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  backend:
+    <<: *comu
+    build: ./backend-java
+    container_name: budget_api
+    environment:
+      - DB_HOST=db
+      - DB_NAME=${DB_NAME}
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - AUTH_USERNAME=${AUTH_USERNAME:?falta AUTH_USERNAME al .env}
+      - AUTH_PASSWORD=${AUTH_PASSWORD:-}
+      - AUTH_PASSWORD_HASH=${AUTH_PASSWORD_HASH:-}
+      - JWT_SECRET=${JWT_SECRET:?falta JWT_SECRET al .env}
+      - AUTH_SESSION_DURATION=${AUTH_SESSION_DURATION:-P7D}
+      - AUTH_MAX_LOGIN_ATTEMPTS=${AUTH_MAX_LOGIN_ATTEMPTS:-5}
+      - AUTH_GLOBAL_MAX_LOGIN_FAILURES=${AUTH_GLOBAL_MAX_LOGIN_FAILURES:-50}
+      - AUTH_GLOBAL_LOGIN_FAILURES_WINDOW=${AUTH_GLOBAL_LOGIN_FAILURES_WINDOW:-PT10M}
+      - AUTH_LOGIN_LOCK_DURATION=${AUTH_LOGIN_LOCK_DURATION:-PT1M}
+      - AUTH_LOGIN_LOCK_MAX_DURATION=${AUTH_LOGIN_LOCK_MAX_DURATION:-PT15M}
+      # Aquí sempre hi ha HTTPS: no es pot desactivar des del .env.
+      - AUTH_SECURE_COOKIE=true
+      - CORS_ALLOWED_ORIGINS=https://${APP_DOMAIN:?falta APP_DOMAIN al .env}
+      # Darrere de Caddy, l'adreça de la connexió seria sempre la de Caddy, i
+      # cinc contrasenyes mal posades per qualsevol bloquejarien tothom. Amb
+      # això val la que diu Caddy, que no accepta la que s'inventi el client.
+      # Només és segur perquè al backend no s'hi arriba sense passar per Caddy.
+      - SERVER_FORWARD_HEADERS_STRATEGY=native
+    networks: [dades, web]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  caddy:
+    <<: *comu
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.prod
+    container_name: budget_web
+    environment:
+      - APP_DOMAIN=${APP_DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      # Els certificats: sense volum, cada reinici en demanaria un de nou i
+      # Let's Encrypt en limita uns quants per setmana.
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [web]
+    depends_on:
+      - backend
+
+networks:
+  # Sense sortida a internet: a la base de dades només hi arriba el backend.
+  dades:
+    internal: true
+  web:
+
+volumes:
+  postgres_data:
+  caddy_data:
+  caddy_config:

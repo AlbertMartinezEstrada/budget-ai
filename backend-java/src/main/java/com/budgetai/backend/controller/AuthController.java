@@ -60,8 +60,10 @@ public class AuthController {
 
     /**
      * Els intents es compten per l'adreça de la connexió (getRemoteAddr), no
-     * per la capçalera X-Forwarded-For: no hi ha cap proxy davant i qualsevol
-     * se la podria inventar per començar de zero a cada intent.
+     * per la capçalera X-Forwarded-For: a casa no hi ha cap proxy davant i
+     * qualsevol se la podria inventar per començar de zero a cada intent. En
+     * producció sí, Caddy, i docker-compose.prod.yml fa que getRemoteAddr ja
+     * doni l'adreça que ell ha vist.
      */
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody LoginRequest request,
