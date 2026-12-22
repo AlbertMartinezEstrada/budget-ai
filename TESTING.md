@@ -272,6 +272,14 @@ els moviments importats s'indexin sols, que els que ja hi eren s'indexin un sol
 cop, i que editar-ne o esborrar-ne un no deixi l'índex antic. El que troba el
 model de debò no es pot provar sense clau.
 
+### `PdfTextReaderTest` i `DocumentsIntegrationTest`
+
+Preguntar als documents, amb un contracte inventat
+(`src/test/resources/documents`, l'única carpeta on el `.gitignore` deixa pujar
+PDF). Que cada tros sàpiga la seva pàgina, que un d'escanejat o un fitxer que no
+és un PDF es rebutgin, que una font inventada pel model no surti, i que documents
+i moviments no es barregin a la cerca.
+
 ### `AssistantServiceTest` i `ModelsWithoutKeyTest`
 
 L'assistent de Spring AI, amb un `ChatModel` fals: el CI no crida Google ni

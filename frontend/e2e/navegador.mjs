@@ -669,6 +669,31 @@ async function checkAssistant() {
         .catch(() => fail('la resposta de l\'assistent no surt'));
     if (await page.locator('#assistant-log b').count()) fail('la resposta de l\'assistent s\'interpreta com a HTML');
     if (await page.inputValue('#assistant-question')) fail('després de la resposta, la pregunta es queda escrita');
+
+    // Els documents: sense clau no se'n pot desar cap de debò.
+    const contract = 'contracte <b>gimnàs</b>.pdf';
+    let stored = [];
+    const cors = { 'Access-Control-Allow-Origin': FRONTEND_URL, 'Access-Control-Allow-Credentials': 'true' };
+    await page.route(url => url.pathname.endsWith('/documents'), async (route) => {
+        const method = route.request().method();
+        if (method === 'POST') stored = [{ nom: contract, pagines: 3 }];
+        if (method === 'DELETE') stored = new URL(route.request().url()).searchParams.get('nom') === contract ? [] : stored;
+        if (method === 'DELETE') return route.fulfill({ status: 204, headers: cors });
+        return method === 'OPTIONS' ? route.continue() : route.fulfill({ json: method === 'POST' ? stored[0] : stored, headers: cors });
+    });
+    await page.route(url => url.pathname.endsWith('/documents/pregunta'), route => route.fulfill({
+        json: { resposta: "Amb 15 dies d'avís.", fonts: [{ document: contract, pagina: 2 }] }, headers: cors
+    }));
+    await page.setInputFiles('#documents-file', { name: 'contracte.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') });
+    await page.click('#documents-upload button');
+    await page.locator('[data-delete-document]').waitFor({ timeout: 5000 }).catch(() => fail('el document pujat no surt a la llista'));
+    await page.fill('#documents-question', 'Com em dono de baixa?');
+    await page.keyboard.press('Enter');
+    const source = page.locator('#documents-log .answer-note');
+    await source.waitFor({ timeout: 5000 }).catch(() => fail('la resposta no diu de quin document surt'));
+    if (!(await source.textContent()).includes(contract)) fail('la font no surt tal com es diu el document');
+    if (await page.locator('#assistant-documents b').count()) fail("el nom d'un document s'interpreta com a HTML");
+
     await page.click('[data-example]');
     await page.waitForFunction(() => document.querySelectorAll('#assistant-log .answer').length === 2, null, { timeout: 5000 });
     await waitForQuietNetwork();
@@ -676,8 +701,12 @@ async function checkAssistant() {
     for (const theme of ['light', 'dark']) {
         await setTheme(theme);
         for (const problem of await page.evaluate(lowContrastTexts)) fail(`poc contrast (${theme}): ${problem}`);
-        await page.screenshot({ path: path.join(RESULTS_DIR, `assistant-${theme}-resposta.png`) });
+        await page.screenshot({ path: path.join(RESULTS_DIR, `assistant-${theme}-resposta.png`), fullPage: true });
     }
+    // La confirmació l'accepta el page.on('dialog') de dalt.
+    await page.click('[data-delete-document]');
+    await page.waitForFunction(() => !document.querySelector('[data-delete-document]'), null, { timeout: 5000 })
+        .catch(() => fail('el document tret continua a la llista'));
     await setTheme('light');
     await page.unrouteAll({ behavior: 'wait' });
 }

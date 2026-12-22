@@ -20,7 +20,8 @@ final class AiResponses {
     /** Què s'ha demanat, amb els missatges de quan no hi ha clau i de quan Gemini no respon. */
     enum Feature {
         ASSISTANT("assistant.not-configured", "assistant.no-answer"),
-        SEARCH("search.not-configured", "search.no-answer");
+        SEARCH("search.not-configured", "search.no-answer"),
+        DOCUMENTS("documents.not-configured", "documents.no-answer");
 
         private final String notConfigured;
         private final String noAnswer;

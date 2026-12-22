@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.ObjectMapper;
 
@@ -16,7 +17,9 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -89,6 +92,24 @@ class AssistantIntegrationTest extends AbstractIntegrationTest {
         mockMvc.perform(get("/gastos/cerca").cookie(logIn()).header("Accept-Language", "es"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Escribe qué quieres buscar."));
+    }
+
+    @Test
+    @DisplayName("Pujar un PDF: sense sessió 401, sense clau 503, i un fitxer que no és un PDF 400")
+    void uploadingDocuments() throws Exception {
+        MockMultipartFile contract = new MockMultipartFile("file", "contracte.pdf", "application/pdf",
+                getClass().getResourceAsStream("/documents/contracte_gimnas_inventat.pdf"));
+        MockMultipartFile notAPdf = new MockMultipartFile("file", "nota.pdf", "application/pdf", new byte[] {1, 2, 3});
+
+        mockMvc.perform(multipart("/documents").file(contract)).andExpect(status().isUnauthorized());
+        mockMvc.perform(multipart("/documents").file(contract).cookie(logIn()).header("Accept-Language", "es"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.message", containsString("GEMINI_API_KEY")));
+        mockMvc.perform(multipart("/documents").file(notAPdf).cookie(logIn()).header("Accept-Language", "es"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message", containsString("PDF sin contraseña")));
+        mockMvc.perform(delete("/documents").param("nom", "no-hi-es.pdf").cookie(logIn()))
+                .andExpect(status().isNotFound());
     }
 
     @Test

@@ -60,6 +60,8 @@ uploads/
 *.csv
 !test_bank_statement.csv
 *.pdf
+# Els dels tests, que són inventats.
+!backend-java/src/test/resources/documents/*.pdf
 *.xls
 *.xlsx
 *.ods

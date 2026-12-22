@@ -752,6 +752,31 @@ export async function getPossibleRepeats() {
 }
 
 // ============ ASSISTENT ============
+/** Els PDF als quals es pot preguntar: [{nom, pagines}]. */
+export async function getDocuments() {
+    return handleResponse(await apiFetch('/documents'));
+}
+
+export async function uploadDocument(file) {
+    const formData = new FormData();
+    formData.append('file', file);
+    return handleResponse(await apiFetch('/documents', { method: 'POST', body: formData }));
+}
+
+export async function deleteDocument(name) {
+    const response = await apiFetch(`/documents?${new URLSearchParams({ nom: name })}`, { method: 'DELETE' });
+    if (!response.ok) throw new Error(await extractErrorMessage(response));
+}
+
+/** @returns {resposta, fonts: [{document, pagina}]} */
+export async function askDocuments(question) {
+    return handleResponse(await apiFetch('/documents/pregunta', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pregunta: question }),
+    }));
+}
+
 /** Els moviments que més s'assemblen al text: [{similitud, moviment}], del més al menys. */
 export async function searchTransactions(text) {
     return handleResponse(await apiFetch(`/gastos/cerca?${new URLSearchParams({ text })}`));

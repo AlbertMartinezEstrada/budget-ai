@@ -598,6 +598,20 @@ de quien lo envía en `deutors`). Son solo de entrada: no se devuelven.
   `moviment` es el movimiento entero, como en `GET /gastos`. Un texto vacío o de
   más de 200 caracteres es un **400**. Sin clave, 503; si Gemini falla, 502.
 
+- `GET /documents` - Los documentos a los que se puede preguntar: `[{"nom": "contrato.pdf", "pagines": 3}]`
+- `POST /documents` - Sube un PDF (multipart, campo `file`, máximo 10 MB y 200
+  páginas). Uno con el mismo nombre se sustituye. Un fichero que no es un PDF, con
+  contraseña o escaneado es un **400**.
+- `DELETE /documents?nom=contrato.pdf` - **204**, o 404 si no existe
+- `POST /documents/pregunta` - Responde con lo que dicen los documentos
+  ```json
+  {"pregunta": "¿Qué dice el contrato sobre la baja?"}
+  ```
+  ```json
+  {"resposta": "Hay que avisar 15 días antes.", "fonts": [{"document": "contrato.pdf", "pagina": 2}]}
+  ```
+  Si los documentos no lo dicen, la respuesta lo dice y `fonts` va vacío.
+
 ---
 
 ## 🎨 **Frontend Integration Notes**

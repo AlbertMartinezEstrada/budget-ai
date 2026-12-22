@@ -247,6 +247,25 @@ cercanos por coseno.
 - Viaja a Gemini el texto de todos los movimientos, no solo el de los importados
   a partir de ahora.
 
+## Preguntar a los documentos
+
+Se sube un PDF (un contrato, una factura) y se le pregunta: «¿qué dice el contrato
+del gimnasio sobre la baja?». La respuesta cita el documento y la página.
+
+`PdfTextReader` saca el texto página a página y lo parte en trozos, que van a
+`vector_store` con `kind = document`, `document_name` y `page`. Al preguntar, el
+`QuestionAnswerAdvisor` de Spring AI busca los seis que más se parecen y se los
+pasa al modelo.
+
+- **El fichero no se guarda**, solo su texto. Subir otro con el mismo nombre lo
+  sustituye.
+- **Las fuentes se comprueban**: el modelo dice cuáles ha usado, y solo salen las
+  que de verdad le habían llegado.
+- **Sin umbral de parecido**, al revés que con los movimientos: que la respuesta no
+  está lo tiene que decir el modelo, con los trozos delante.
+- Un PDF escaneado no tiene texto y se rechaza.
+- Viajan a Gemini el texto entero al subirlo y, en cada pregunta, los trozos.
+
 ## Presupuestos: coste de vida y caja
 
 ### Categorías en árbol
