@@ -23,7 +23,7 @@ export async function initGoals(container) {
                     <input type="hidden" id="goal-id">
                     <div>
                         <label class="block text-sm font-medium mb-1" for="goal-name">${t('common.name')}</label>
-                        <input type="text" id="goal-name" required class="form-control">
+                        <input type="text" id="goal-name" required maxlength="150" class="form-control">
                     </div>
                     <div>
                         <label class="block text-sm font-medium mb-1" for="goal-target">${t('goals.target')}</label>
@@ -86,8 +86,8 @@ function renderGoals(goals) {
         return `
             <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 shadow-xs border">
                 <div class="flex justify-between items-start mb-2">
-                    <h3 class="font-semibold">${escapeHtml(goal.nom)}</h3>
-                    <div class="flex gap-1 -mt-1 -mr-1">
+                    <h3 class="font-semibold wrap-anywhere">${escapeHtml(goal.nom)}</h3>
+                    <div class="flex gap-1 shrink-0 -mt-1 -mr-1">
                         <button data-action="edit" data-id="${goal.id}" class="icon-btn" title="${t('common.edit')}">
                             <span class="material-symbols-outlined">edit</span>
                         </button>

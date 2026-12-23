@@ -54,15 +54,6 @@ document.addEventListener('DOMContentLoaded', async () => {
 async function startApp() {
     await loadAppState();
 
-    // Si la sessió caduca a mig ús, qualsevol crida que rebi un 401 fa
-    // tornar a la pantalla d'entrada en comptes de deixar la vista buida.
-    onUnauthorized(() => {
-        showLogin({
-            message: t('session.expired'),
-            onSuccess: startApp
-        });
-    });
-
     const mainContentArea = document.getElementById('main-content');
 
     /** @param sub el que va després de la vista a l'adreça: #analytics/presupuesto */
@@ -137,6 +128,16 @@ async function startApp() {
     // globals només s'han d'enganxar una vegada.
     if (!listenersAttached) {
         listenersAttached = true;
+        // Si la sessió caduca a mig ús, qualsevol crida que rebi un 401 fa
+        // tornar a la pantalla d'entrada en comptes de deixar la vista buida.
+        // La pantalla d'entrada tapa la vista però no l'esborra: amb un
+        // formulari a mitges, en tornar a entrar continua com estava.
+        onUnauthorized(() => {
+            showLogin({
+                message: t('session.expired'),
+                onSuccess: () => { if (!hasUnsavedWork(mainContentArea)) startApp(); }
+            });
+        });
         setUpMobileMenu();
         setUpModalKeyboard(mainContentArea);
         setUpTheme(saveTheme);
@@ -185,6 +186,11 @@ async function startApp() {
 }
 
 let listenersAttached = false;
+
+/** Un formulari obert o un extracte a mig revisar: tornar a pintar la vista ho perdria. */
+function hasUnsavedWork(container) {
+    return container.querySelector('.fixed.inset-0:not(.hidden), #review-section:not(.hidden)') !== null;
+}
 
 async function loadStartupLanguage() {
     try {

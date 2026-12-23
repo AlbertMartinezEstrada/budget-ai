@@ -129,17 +129,17 @@ function renderTransfers(transfers) {
     }
 
     container.innerHTML = transfers.map(transfer => `
-        <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 shadow-xs border border-slate-200 dark:border-slate-700 flex items-center justify-between">
+        <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 shadow-xs border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-3">
             <div class="flex items-center gap-4">
-                <div class="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center">
+                <div class="w-10 h-10 shrink-0 rounded-full bg-blue-100 flex items-center justify-center">
                     <span class="material-symbols-outlined text-blue-600">swap_horiz</span>
                 </div>
                 <div>
-                    <div class="font-medium">${escapeHtml(transfer.source || t('transfers.source-fallback'))} → ${escapeHtml(transfer.destination || t('transfers.destination-fallback'))}</div>
-                    <div class="text-sm text-gray-500 dark:text-slate-400">${formatDate(transfer.date)}${transfer.savingsCategory ? ` · ${escapeHtml(transfer.savingsCategory)}` : ''}${transfer.description ? ` · ${escapeHtml(transfer.description)}` : ''}</div>
+                    <div class="font-medium wrap-anywhere">${escapeHtml(transfer.source || t('transfers.source-fallback'))} → ${escapeHtml(transfer.destination || t('transfers.destination-fallback'))}</div>
+                    <div class="text-sm text-gray-500 dark:text-slate-400 wrap-anywhere">${formatDate(transfer.date)}${transfer.savingsCategory ? ` · ${escapeHtml(transfer.savingsCategory)}` : ''}${transfer.description ? ` · ${escapeHtml(transfer.description)}` : ''}</div>
                 </div>
             </div>
-            <div class="flex items-center gap-3">
+            <div class="flex items-center gap-3 shrink-0">
                 <span class="text-lg font-bold text-slate-800 dark:text-slate-100">${formatCurrency(transfer.amount)}</span>
                 <button data-action="delete" data-kind="${transfer.kind}" data-id="${transfer.id}" class="icon-btn icon-btn-danger" title="${t('common.delete')}">
                     <span class="material-symbols-outlined">delete</span>

@@ -39,7 +39,7 @@ export function setUpSharedExpenseEditor(container, { save, remove = null }) {
                 <div class="space-y-3">
                     <div>
                         <label class="block text-sm font-medium mb-1" for="shared-name">${t('shared.name')}</label>
-                        <input type="text" id="shared-name" class="form-control" placeholder="${t('shared.name-placeholder')}">
+                        <input type="text" id="shared-name" maxlength="150" class="form-control" placeholder="${t('shared.name-placeholder')}">
                     </div>
                     <div>
                         <p class="block text-sm font-medium mb-1">${t('shared.debtors')}</p>
@@ -94,7 +94,7 @@ export function setUpSharedExpenseEditor(container, { save, remove = null }) {
     function renderDebtors() {
         debtorsList.innerHTML = debtors.map((debtor, index) => `
             <div class="flex gap-2 items-center" data-debtor="${index}">
-                <input type="text" class="form-control flex-1 min-w-0" data-field="nom" list="shared-people-options"
+                <input type="text" class="form-control flex-1 min-w-0" data-field="nom" maxlength="150" list="shared-people-options"
                        value="${escapeHtml(debtor.nom)}" placeholder="${t('shared.person-placeholder')}"
                        aria-label="${t('shared.person-name')}">
                 <input type="number" class="form-control w-28" data-field="import" min="0.01" step="0.01"

@@ -164,7 +164,8 @@ async function handleResponse(response) {
         throw new Error(t('session.expired'));
     }
     if (!response.ok) {
-        throw new Error(await extractErrorMessage(response));
+        // El codi viatja amb l'error: un 409 vol dir que es pot preguntar i repetir.
+        throw Object.assign(new Error(await extractErrorMessage(response)), { status: response.status });
     }
     return response.json();
 }
@@ -335,8 +336,15 @@ export async function updateTransaction(id, data) {
  *
  * No n'hi ha prou d'esborrar la fila: el saldo es va moure en desar-lo.
  */
-export async function deleteTransaction(id) {
-    const response = await apiFetch(`/gastos/${id}`, { method: 'DELETE' });
+/** @param undoDebts treu també els deutes que va obrir si era un pagament compartit */
+export async function deleteTransaction(id, undoDebts = false) {
+    const response = await apiFetch(`/gastos/${id}?desfer_deutes=${undoDebts}`, { method: 'DELETE' });
+    return handleResponse(response);
+}
+
+/** Els deutes que va obrir un pagament compartit: [{ id, nom, import, retornat }]. */
+export async function getOpenedDebts(id) {
+    const response = await apiFetch(`/gastos/${id}/deutes-oberts`);
     return handleResponse(response);
 }
 
@@ -346,8 +354,8 @@ export async function deleteTransaction(id) {
  * Les parts han de sumar exactament l'import del moviment. El saldo no es
  * toca: el moviment ja el va moure pel total.
  */
-export async function saveTransactionParts(id, parts) {
-    const response = await apiFetch(`/gastos/${id}/parts`, {
+export async function saveTransactionParts(id, parts, undoDebts = false) {
+    const response = await apiFetch(`/gastos/${id}/parts?desfer_deutes=${undoDebts}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(parts),
@@ -540,8 +548,9 @@ export async function deleteMonthlyIncome(period) {
 }
 
 // ============ CATEGORIES (escriptura) ============
-export async function createCategory(data) {
-    const response = await apiFetch(`/categories`, {
+/** @param moveTransactions si el bloc que la rep té moviments, els passa a la subcategoria */
+export async function createCategory(data, moveTransactions = false) {
+    const response = await apiFetch(`/categories?moure_moviments=${moveTransactions}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
@@ -549,8 +558,8 @@ export async function createCategory(data) {
     return handleResponse(response);
 }
 
-export async function updateCategory(id, data) {
-    const response = await apiFetch(`/categories/${id}`, {
+export async function updateCategory(id, data, moveTransactions = false) {
+    const response = await apiFetch(`/categories/${id}?moure_moviments=${moveTransactions}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
@@ -831,8 +840,9 @@ export async function shareExpense(request) {
 }
 
 /** Els moviments vinculats no s'esborren: només perden el vincle. */
-export async function deleteDebt(id) {
-    const response = await apiFetch(`/debts/${id}`, { method: 'DELETE' });
+/** @param countAgain els moviments vinculats tornen a comptar al pressupost */
+export async function deleteDebt(id, countAgain = false) {
+    const response = await apiFetch(`/debts/${id}?tornar_a_comptar=${countAgain}`, { method: 'DELETE' });
     return handleResponse(response);
 }
 

@@ -60,6 +60,7 @@ export async function initSettings(container) {
                         <option value="USD">${t('settings.currency-usd')}</option>
                         <option value="GBP">${t('settings.currency-gbp')}</option>
                     </select>
+                    <p class="text-slate-500 dark:text-slate-400 text-sm mt-2">${t('settings.currency-hint')}</p>
                 </div>
             </div>
 

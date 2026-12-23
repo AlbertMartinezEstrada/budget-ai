@@ -42,7 +42,7 @@ export async function initRecurring(container) {
                     <input type="hidden" id="recurring-id">
                     <div>
                         <label class="block text-sm font-medium mb-1" for="recurring-name">${t('common.name')}</label>
-                        <input type="text" id="recurring-name" required class="form-control">
+                        <input type="text" id="recurring-name" required maxlength="150" class="form-control">
                     </div>
                     <div>
                         <label class="block text-sm font-medium mb-1" for="recurring-type">${t('common.type')}</label>
@@ -163,15 +163,15 @@ function renderRecurrings(recurrings) {
         <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 shadow-xs border border-slate-200 dark:border-slate-700">
             <div class="flex items-center justify-between mb-3">
                 <div class="flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-xl flex items-center justify-center ${item.tipus === 'INCOME' ? 'bg-green-100' : 'bg-red-100'}">
+                    <div class="w-10 h-10 shrink-0 rounded-xl flex items-center justify-center ${item.tipus === 'INCOME' ? 'bg-green-100' : 'bg-red-100'}">
                         <span class="material-symbols-outlined ${item.tipus === 'INCOME' ? 'text-green-700' : 'text-red-600'}">${item.tipus === 'INCOME' ? 'trending_up' : 'trending_down'}</span>
                     </div>
                     <div>
-                        <h3 class="font-semibold">${escapeHtml(item.nom)}</h3>
+                        <h3 class="font-semibold wrap-anywhere">${escapeHtml(item.nom)}</h3>
                         <span class="text-xs text-gray-500 dark:text-slate-400">${escapeHtml(frequencyLabel(item.frequencia))} • ${formatDate(item.proxima_data)}${item.account ? ` • ${escapeHtml(item.account.nom)}` : ''}</span>
                     </div>
                 </div>
-                <div class="flex gap-1">
+                <div class="flex gap-1 shrink-0">
                     <button data-action="edit" data-id="${item.id}" class="icon-btn" title="${t('common.edit')}">
                         <span class="material-symbols-outlined">edit</span>
                     </button>

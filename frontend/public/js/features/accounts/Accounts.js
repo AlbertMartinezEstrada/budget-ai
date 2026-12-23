@@ -37,7 +37,7 @@ export async function initAccounts(container) {
                     <input type="hidden" id="account-id">
                     <div>
                         <label class="block text-sm font-medium mb-1" for="account-name">${t('common.name')}</label>
-                        <input type="text" id="account-name" required class="form-control">
+                        <input type="text" id="account-name" required maxlength="100" class="form-control">
                     </div>
                     <div>
                         <label class="block text-sm font-medium mb-1" for="account-type">${t('common.type')}</label>
@@ -123,15 +123,15 @@ function renderAccounts(accounts) {
         <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 shadow-xs border border-slate-200 dark:border-slate-700">
             <div class="flex items-center justify-between mb-3">
                 <div class="flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-xl flex items-center justify-center" style="background-color: ${color}20">
+                    <div class="w-10 h-10 shrink-0 rounded-xl flex items-center justify-center" style="background-color: ${color}20">
                         <span class="material-symbols-outlined" style="color: ${color}">account_balance_wallet</span>
                     </div>
                     <div>
-                        <h3 class="font-semibold">${escapeHtml(account.nom)}</h3>
+                        <h3 class="font-semibold wrap-anywhere">${escapeHtml(account.nom)}</h3>
                         <span class="text-xs text-gray-500 dark:text-slate-400">${escapeHtml(accountTypeLabel(account.tipus))}</span>
                     </div>
                 </div>
-                <div class="flex gap-1">
+                <div class="flex gap-1 shrink-0">
                     <button data-action="adjust" data-id="${account.id}" class="icon-btn" title="${t('accounts.adjust-title')}">
                         <span class="material-symbols-outlined">balance</span>
                     </button>
@@ -146,7 +146,6 @@ function renderAccounts(accounts) {
             <div class="text-2xl font-bold text-slate-800 dark:text-slate-100">
                 ${formatCurrency(account.saldo_actual)}
             </div>
-            <div class="text-xs text-gray-500 dark:text-slate-400 mt-1">${escapeHtml(account.moneda || 'EUR')}</div>
         </div>
     `;
     }).join('');

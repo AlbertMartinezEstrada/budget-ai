@@ -10,6 +10,7 @@ import { debtDisplayName, debtOptionLabel, suggestedDebtCategory } from '../../d
 import { setUpUnmarkedTransfers } from './UnmarkedTransfers.js';
 import { setUpPossibleRepeats } from './PossibleRepeats.js';
 import { setUpSemanticSearch } from './SemanticSearch.js';
+import { askUndoDebts } from './undoDebts.js';
 import { setUpSplitEditor } from './SplitEditor.js';
 import { setUpSharedExpenseEditor, setUpRepaymentPicker } from './SharedExpenseEditor.js';
 import { canShare, canRepay, repaymentCandidates, openSharedExpenseDebts } from '../../sharedExpense.js';
@@ -169,7 +170,7 @@ export async function initTransactions(container) {
                     </div>
                     <div>
                         <label class="block text-sm font-medium mb-1" for="new-company">${t('table.company')}</label>
-                        <input type="text" id="new-company" class="form-control" list="company-suggestions"
+                        <input type="text" id="new-company" maxlength="255" class="form-control" list="company-suggestions"
                                placeholder="${t('common.unknown')}">
                         <datalist id="company-suggestions"></datalist>
                     </div>
@@ -307,7 +308,7 @@ export async function initTransactions(container) {
             await reloadAfterChange();
         },
         remove: async (transaction) => {
-            await saveTransactionParts(transaction.id, []);
+            await saveTransactionParts(transaction.id, [], await askUndoDebts(transaction.id));
             await reloadAfterChange();
         }
     });
@@ -412,7 +413,7 @@ async function handleRowAction(event) {
 
     button.disabled = true;
     try {
-        await deleteTransaction(id);
+        await deleteTransaction(id, await askUndoDebts(id));
         await reloadAfterChange();
         await refreshNotices();
     } catch (error) {

@@ -108,13 +108,13 @@ export async function initDebts(container) {
                     </div>
                     <div>
                         <label class="block text-sm font-medium mb-1" for="debt-person">${t('debts.person')}</label>
-                        <input type="text" id="debt-person" class="form-control" list="debt-people-options"
+                        <input type="text" id="debt-person" maxlength="150" class="form-control" list="debt-people-options"
                                autocomplete="off" placeholder="${t('debts.person-placeholder')}">
                         <datalist id="debt-people-options"></datalist>
                     </div>
                     <div>
                         <label class="block text-sm font-medium mb-1" for="debt-name">${t('debts.name')}</label>
-                        <input type="text" id="debt-name" class="form-control" required
+                        <input type="text" id="debt-name" maxlength="150" class="form-control" required
                                placeholder="${t('debts.name-placeholder')}">
                     </div>
                     <div class="grid grid-cols-2 gap-3">
@@ -311,7 +311,7 @@ function renderPersonBlock(block) {
             <div class="flex flex-wrap justify-between items-baseline gap-2 mb-2">
                 <h4 class="font-semibold text-lg flex items-center gap-1">
                     <span class="material-symbols-outlined text-base" aria-hidden="true">person</span>
-                    <span data-person-name>${escapeHtml(block.person.nom)}</span>
+                    <span class="wrap-anywhere" data-person-name>${escapeHtml(block.person.nom)}</span>
                 </h4>
                 <div class="text-sm font-medium flex gap-3">
                     ${balances.length > 0 ? balances.join('') : `<span class="text-slate-500 dark:text-slate-400">${t('debts.person-even')}</span>`}
@@ -687,9 +687,14 @@ async function handleListClick(event) {
 
     if (button.dataset.action === 'delete') {
         if (!confirm(t('debts.delete-confirm'))) return;
+        // La part que em deuen d'un pagament meu no compta com a despesa.
+        // Sense deute, aquells diners no sortirien enlloc.
+        const hasUncounted = debt?.direccio === 'EM_DEUEN' && (debt.moviments || [])
+            .some(movement => movement.type === 'EXPENSE' && movement.exclos_pressupost);
+        const countAgain = hasUncounted && confirm(t('debts.count-again-confirm'));
         button.disabled = true;
         try {
-            await deleteDebt(id);
+            await deleteDebt(id, countAgain);
             expandedDebts.delete(id);
             await loadDebts();
         } catch (error) {

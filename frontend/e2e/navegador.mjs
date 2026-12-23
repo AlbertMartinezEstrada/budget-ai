@@ -72,6 +72,8 @@ if (!USERNAME || !PASSWORD) {
 
 const failures = [];
 let loggedIn = false;
+// Mentre es prova la sessió caducada, un 401 és el que toca.
+let sessionExpiring = false;
 let currentStep = 'entrar';
 const fail = (message) => failures.push(`[${currentStep}] ${message}`);
 
@@ -94,6 +96,7 @@ page.on('response', response => {
     if (response.status() < 400) return;
     // Abans d'entrar, /auth/me respon 401: és com l'app sap que cal el login.
     if (!loggedIn && response.status() === 401 && response.url().endsWith('/auth/me')) return;
+    if (sessionExpiring && response.status() === 401) return;
     fail(`HTTP ${response.status()} ${response.request().method()} ${response.url()}`);
 });
 page.on('requestfailed', request => {
@@ -670,6 +673,29 @@ async function checkModalKeyboard() {
     if (await page.isVisible('#account-modal')) fail('Escape no tanca el formulari');
 }
 
+/** Si la sessió caduca amb un formulari a mitges, en tornar a entrar continua obert i escrit. */
+async function checkExpiredSessionKeepsForm() {
+    currentStep = 'sessió caducada amb un formulari obert';
+    await openView('accounts', 'light');
+    await waitForQuietNetwork();
+    await page.click('#add-account-btn');
+    await page.fill('#account-name', 'A mig escriure');
+    sessionExpiring = true;
+    await page.context().clearCookies();
+    await page.click('#account-form button[type="submit"]');
+    await page.waitForSelector('#login-password', { state: 'visible' });
+    await page.fill('#login-username', USERNAME);
+    await page.fill('#login-password', PASSWORD);
+    await page.click('#login-submit');
+    await page.waitForSelector('#login-screen', { state: 'detached' });
+    await waitForQuietNetwork();
+    sessionExpiring = false;
+    if (!await page.isVisible('#account-modal') || await page.inputValue('#account-name') !== 'A mig escriure') {
+        fail('en tornar a entrar, el formulari s\'ha perdut');
+    }
+    await page.keyboard.press('Escape');
+}
+
 /** Al desembre es prepara el gener: l'any que ve s'ha de poder obrir. */
 async function checkNextYearBudget() {
     currentStep = 'pressupost · any que ve';
@@ -719,6 +745,7 @@ if (firstImport) {
 await checkDoubleClickSavesOnce();
 await checkNextYearBudget();
 await checkModalKeyboard();
+await checkExpiredSessionKeepsForm();
 
 /** Categories proposades: es pot treure i canviar cada una, i només s'envien les marcades. */
 async function checkProposals() {
