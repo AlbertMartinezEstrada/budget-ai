@@ -15,6 +15,7 @@ import { initAnalytics } from './features/analytics/Analytics.js';
 import { initAssistant } from './features/assistant/Assistant.js';
 import { initSettings } from './features/settings/Settings.js';
 import { setUpMobileMenu } from './mobileMenu.js';
+import { setUpModalKeyboard } from './modalKeyboard.js';
 import { setUpTheme } from './theme.js';
 import { t, useLanguage, preferredLanguage, translatePage, REFERENCE_LANGUAGE } from './i18n.js';
 
@@ -137,6 +138,7 @@ async function startApp() {
     if (!listenersAttached) {
         listenersAttached = true;
         setUpMobileMenu();
+        setUpModalKeyboard(mainContentArea);
         setUpTheme(saveTheme);
 
         // Delegació a tot el document: abans només s'enganxaven els listeners

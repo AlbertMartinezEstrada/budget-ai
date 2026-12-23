@@ -619,7 +619,7 @@ async function checkMonthTotals() {
  */
 async function checkDoubleClickSavesOnce() {
     const forms = [
-        { view: 'transfers', name: 'transfer', path: '/transfers', fields: { amount: '10' }, needsTwoAccounts: true },
+        { view: 'transfers', name: 'transfer', path: '/gastos', fields: { amount: '10' }, needsTwoAccounts: true },
         { view: 'accounts', name: 'account', path: '/accounts', fields: { name: 'Prova', balance: '10' } },
         { view: 'goals', name: 'goal', path: '/goals', fields: { name: 'Prova', target: '10' } },
         { view: 'recurring', name: 'recurring', path: '/recurring', fields: { name: 'Prova', amount: '10', 'next-date': '2026-03-05' } },
@@ -627,6 +627,13 @@ async function checkDoubleClickSavesOnce() {
     ];
     for (const { view, name, path: apiPath, fields, needsTwoAccounts } of forms) {
         currentStep = `doble clic · ${view}`;
+        if (needsTwoAccounts) {
+            // Amb un sol compte de prova no es pot triar res: s'hi posen dos.
+            await page.route(url => url.pathname.endsWith('/accounts'), route => route.fulfill({
+                json: [{ id: 1, nom: 'Prova', tipus: 'CORRIENTE', saldo_actual: 100 }, { id: 2, nom: 'Prova 2', tipus: 'CORRIENTE', saldo_actual: 0 }],
+                headers: { 'Access-Control-Allow-Origin': FRONTEND_URL, 'Access-Control-Allow-Credentials': 'true' }
+            }));
+        }
         await openView(view, 'light');
         let sent = 0;
         await page.route(url => url.pathname.endsWith(apiPath), async (route) => {
@@ -643,20 +650,24 @@ async function checkDoubleClickSavesOnce() {
         for (const [field, value] of Object.entries(fields)) await page.fill(`#${name}-${field}`, value);
         // La categoria és obligatòria i surt sense triar.
         if (name === 'recurring') await page.selectOption('#recurring-category', { index: 1 });
-        if (needsTwoAccounts) {
-            // Amb un sol compte de prova no es pot triar res: s'hi posen dos.
-            await page.evaluate(() => {
-                for (const [selectId, value] of [['transfer-source', '1'], ['transfer-destination', '2']]) {
-                    document.getElementById(selectId).innerHTML = `<option value="${value}">Prova</option>`;
-                }
-            });
-        }
+        if (needsTwoAccounts) await page.selectOption('#transfer-destination', '2');
         await page.dblclick(`#${name}-form button[type="submit"]`);
         await page.waitForSelector(`#${name}-modal`, { state: 'hidden' });
         await waitForQuietNetwork();
         if (sent !== 1) fail(`un doble clic a Desar ha enviat ${sent} peticions`);
         await page.unrouteAll({ behavior: 'wait' });
     }
+}
+
+/** En obrir un formulari s'hi pot escriure directament, i Escape el tanca. */
+async function checkModalKeyboard() {
+    currentStep = 'teclat dels formularis';
+    await openView('accounts', 'light');
+    await page.click('#add-account-btn');
+    await page.waitForFunction(() => document.activeElement?.id === 'account-name', null, { timeout: 5000 })
+        .catch(() => fail('en obrir el formulari, el cursor no va al primer camp'));
+    await page.keyboard.press('Escape');
+    if (await page.isVisible('#account-modal')) fail('Escape no tanca el formulari');
 }
 
 /** Al desembre es prepara el gener: l'any que ve s'ha de poder obrir. */
@@ -707,6 +718,7 @@ if (firstImport) {
 }
 await checkDoubleClickSavesOnce();
 await checkNextYearBudget();
+await checkModalKeyboard();
 
 /** Categories proposades: es pot treure i canviar cada una, i només s'envien les marcades. */
 async function checkProposals() {

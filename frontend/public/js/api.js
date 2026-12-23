@@ -574,15 +574,6 @@ export async function getTransfer(id) {
     return handleResponse(response);
 }
 
-export async function createTransfer(data) {
-    const response = await apiFetch(`/transfers`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
-    });
-    return handleResponse(response);
-}
-
 export async function deleteTransfer(id) {
     const response = await apiFetch(`/transfers/${id}`, {
         method: 'DELETE',

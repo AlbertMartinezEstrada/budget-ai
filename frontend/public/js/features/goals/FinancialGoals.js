@@ -27,7 +27,11 @@ export async function initGoals(container) {
                     </div>
                     <div>
                         <label class="block text-sm font-medium mb-1" for="goal-target">${t('goals.target')}</label>
-                        <input type="number" id="goal-target" step="0.01" required class="form-control">
+                        <input type="number" id="goal-target" step="0.01" min="0.01" required class="form-control">
+                    </div>
+                    <div id="goal-saved-wrapper">
+                        <label class="block text-sm font-medium mb-1" for="goal-saved">${t('goals.saved')}</label>
+                        <input type="number" id="goal-saved" step="0.01" min="0" class="form-control">
                     </div>
                     <div>
                         <label class="block text-sm font-medium mb-1" for="goal-deadline">${t('goals.deadline')}</label>
@@ -53,9 +57,12 @@ export async function initGoals(container) {
     document.getElementById('goals-list').addEventListener('click', handleListClick);
 }
 
+let loadedGoals = [];
+
 async function loadGoals() {
     try {
         const goals = await getGoals();
+        loadedGoals = goals || [];
         renderGoals(goals);
     } catch (error) {
         console.error('Error carregant objectius:', error);
@@ -80,9 +87,14 @@ function renderGoals(goals) {
             <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 shadow-xs border">
                 <div class="flex justify-between items-start mb-2">
                     <h3 class="font-semibold">${escapeHtml(goal.nom)}</h3>
-                    <button data-action="delete" data-id="${goal.id}" class="icon-btn icon-btn-danger -mt-1 -mr-1" title="${t('common.delete')}">
-                        <span class="material-symbols-outlined">delete</span>
-                    </button>
+                    <div class="flex gap-1 -mt-1 -mr-1">
+                        <button data-action="edit" data-id="${goal.id}" class="icon-btn" title="${t('common.edit')}">
+                            <span class="material-symbols-outlined">edit</span>
+                        </button>
+                        <button data-action="delete" data-id="${goal.id}" class="icon-btn icon-btn-danger" title="${t('common.delete')}">
+                            <span class="material-symbols-outlined">delete</span>
+                        </button>
+                    </div>
                 </div>
                 <div class="text-2xl font-bold text-primary mb-2">${formatCurrency(current)} / ${formatCurrency(target)}</div>
                 <div class="w-full bg-gray-200 dark:bg-slate-700 rounded-full h-2 mb-2">
@@ -101,6 +113,9 @@ function openModal(goal = null) {
     document.getElementById('goal-id').value = goal?.id || '';
     document.getElementById('goal-name').value = goal?.nom || '';
     document.getElementById('goal-target').value = goal?.quantitat_objectiu || '';
+    // Una meta nova comença de zero: el que ja hi ha s'afegeix des de la targeta.
+    document.getElementById('goal-saved-wrapper').classList.toggle('hidden', !goal);
+    document.getElementById('goal-saved').value = goal?.quantitat_actual ?? '';
     document.getElementById('goal-deadline').value = goal?.data_objectiu || '';
     document.getElementById('goal-modal').classList.remove('hidden');
     document.getElementById('goal-modal').classList.add('flex');
@@ -121,6 +136,11 @@ async function handleSubmit(event) {
         quantitat_objectiu: parseFloat(document.getElementById('goal-target').value),
         data_objectiu: document.getElementById('goal-deadline').value || null
     };
+    if (id) {
+        data.quantitat_actual = parseFloat(document.getElementById('goal-saved').value) || 0;
+        // Una data buida, en una actualització parcial, vol dir «no la toquis».
+        data.treure_data_objectiu = data.data_objectiu === null;
+    }
 
     try {
         if (id) {
@@ -141,6 +161,12 @@ async function handleListClick(event) {
 
     const id = Number.parseInt(button.dataset.id, 10);
     if (!Number.isInteger(id)) return;
+
+    if (button.dataset.action === 'edit') {
+        const goal = loadedGoals.find(candidate => candidate.id === id);
+        if (goal) openModal(goal);
+        return;
+    }
 
     if (button.dataset.action === 'delete') {
         if (!confirm(t('goals.delete-confirm'))) return;

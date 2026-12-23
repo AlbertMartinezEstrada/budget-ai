@@ -15,6 +15,7 @@ import { setUpSharedExpenseEditor, setUpRepaymentPicker } from './SharedExpenseE
 import { canShare, canRepay, repaymentCandidates, openSharedExpenseDebts } from '../../sharedExpense.js';
 import { t, formatDate, formatMonth as monthAndYear } from '../../i18n.js';
 import { latestRequest } from '../../latestRequest.js';
+import { dateInputValue } from '../../dates.js';
 
 /**
  * Ingrés o despesa.
@@ -238,13 +239,7 @@ export async function initTransactions(container) {
         accountSelect.appendChild(option);
     });
 
-    const companySelect = document.getElementById('filter-company');
-    companies.forEach(company => {
-        const option = document.createElement('option');
-        option.value = company.id;
-        option.textContent = company.nom;
-        companySelect.appendChild(option);
-    });
+    populateCompanyOptions(companies);
 
     const isLatest = startListRequest();
     try {
@@ -289,13 +284,13 @@ export async function initTransactions(container) {
     setUpSemanticSearch(document.getElementById('semantic-search'));
     refreshUnmarkedTransfers = setUpUnmarkedTransfers(document.getElementById('unmarked-transfers'), {
         onJoined: async () => {
-            await loadData();
+            await reloadAfterChange();
             await refreshPossibleRepeats();
         }
     });
     refreshPossibleRepeats = setUpPossibleRepeats(document.getElementById('possible-repeats'), {
         onDeleted: async () => {
-            await loadData();
+            await reloadAfterChange();
             await refreshNotices();
         }
     });
@@ -309,11 +304,11 @@ export async function initTransactions(container) {
         debts,
         save: async (transaction, parts) => {
             await saveTransactionParts(transaction.id, parts);
-            await loadData();
+            await reloadAfterChange();
         },
         remove: async (transaction) => {
             await saveTransactionParts(transaction.id, []);
-            await loadData();
+            await reloadAfterChange();
         }
     });
 
@@ -332,7 +327,7 @@ export async function initTransactions(container) {
                 }))
             });
             await reloadDebts();
-            await loadData();
+            await reloadAfterChange();
         }
     });
     // El Bizum que arriba tard és un moviment més d'aquell deute, que no compta.
@@ -340,7 +335,7 @@ export async function initTransactions(container) {
         save: async (income, debtId) => {
             await updateTransaction(income.id, { deute_id: Number.parseInt(debtId, 10), exclos_pressupost: true });
             await reloadDebts();
-            await loadData();
+            await reloadAfterChange();
         }
     });
 }
@@ -418,7 +413,7 @@ async function handleRowAction(event) {
     button.disabled = true;
     try {
         await deleteTransaction(id);
-        await loadData();
+        await reloadAfterChange();
         await refreshNotices();
     } catch (error) {
         alert(error.message || t('transactions.delete-failed'));
@@ -559,7 +554,7 @@ function setUpManualEntry(categories, companies, debts) {
         document.getElementById('transaction-modal-title').textContent = t('transactions.add-title');
         document.getElementById('transaction-modal-hint').textContent = t('transactions.add-hint');
         // Per defecte, avui: el cas normal és apuntar una cosa que acaba de passar.
-        document.getElementById('new-date').value = todayInputValue();
+        document.getElementById('new-date').value = dateInputValue();
         counterpartSelect.value = '';
         refreshCounterpart();
         showSplitFields(false);
@@ -655,7 +650,7 @@ function setUpManualEntry(categories, companies, debts) {
                 await createTransaction(payload);
             }
             close();
-            await loadData();
+            await reloadAfterChange();
             // Els rebuts del desplegable han canviat d'estat amb aquest pagament.
             await refreshDebts();
             // Marcar un traspàs pot haver resolt un parell, o desar-ne un de nou.
@@ -687,13 +682,22 @@ async function refreshDebts() {
     }
 }
 
-/** Avui en el format que espera un <input type="date">. */
-function todayInputValue() {
-    const now = new Date();
-    // toISOString() passa a UTC i pot restar un dia segons la zona horària.
-    const month = String(now.getMonth() + 1).padStart(2, '0');
-    const day = String(now.getDate()).padStart(2, '0');
-    return `${now.getFullYear()}-${month}-${day}`;
+/**
+ * Després d'afegir, canviar o esborrar moviments: també els filtres, que es
+ * van omplir en obrir la vista. Un mes o una empresa nous no hi sortien fins
+ * a tornar-hi a entrar. Primer els filtres: si el mes triat ja no té cap
+ * moviment, la llista s'ha de carregar sense ell.
+ */
+async function reloadAfterChange() {
+    try {
+        const [transactions, companies] = await Promise.all([getTransactions(), getCompanies()]);
+        populateMonthOptions(transactions);
+        populateCompanyOptions(companies);
+    } catch (error) {
+        // Els filtres es queden com estaven; la llista ja dirà què ha fallat.
+        console.error('Error refreshing filters:', error);
+    }
+    await loadData();
 }
 
 async function loadData() {
@@ -941,6 +945,14 @@ function renderMessageRow(message, isError = false) {
             <td colspan="8" class="text-center ${isError ? 'text-error' : ''}">${escapeHtml(message)}</td>
         </tr>
     `;
+}
+
+function populateCompanyOptions(companies) {
+    const companySelect = document.getElementById('filter-company');
+    const previousValue = companySelect.value;
+    companySelect.innerHTML = `<option value="">${t('transactions.all-companies')}</option>`
+        + companies.map(company => `<option value="${company.id}">${escapeHtml(company.nom)}</option>`).join('');
+    if (companies.some(company => String(company.id) === previousValue)) companySelect.value = previousValue;
 }
 
 function populateMonthOptions(transactions) {

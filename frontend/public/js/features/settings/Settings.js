@@ -88,31 +88,6 @@ export async function initSettings(container) {
                 </div>
             </div>
 
-            <!-- Notificacions -->
-            <div class="bg-white dark:bg-slate-800 rounded-2xl p-6 shadow-xs border">
-                <div class="flex items-center gap-3 mb-4">
-                    <span class="material-symbols-outlined text-primary">notifications</span>
-                    <h3 class="text-lg font-semibold">${t('settings.notifications')}</h3>
-                </div>
-                <div class="space-y-3">
-                    <label class="flex items-center justify-between cursor-pointer">
-                        <span class="text-sm">${t('settings.notify-expenses')}</span>
-                        <input type="checkbox" id="notif-expenses" class="w-5 h-5 text-primary rounded-lg">
-                    </label>
-                    <label class="flex items-center justify-between cursor-pointer">
-                        <span class="text-sm">${t('settings.notify-budget')}</span>
-                        <input type="checkbox" id="notif-budget" class="w-5 h-5 text-primary rounded-lg">
-                    </label>
-                    <label class="flex items-center justify-between cursor-pointer">
-                        <span class="text-sm">${t('settings.notify-monthly')}</span>
-                        <input type="checkbox" id="notif-monthly" class="w-5 h-5 text-primary rounded-lg">
-                    </label>
-                </div>
-                <button id="save-notifications-btn" class="mt-4 btn btn-outline">
-                    ${t('settings.save-notifications')}
-                </button>
-            </div>
-
             <!-- Desar-ho tot -->
             <div class="bg-white dark:bg-slate-800 rounded-2xl p-6 shadow-xs border lg:col-span-2">
                 <button id="save-all-btn" class="btn btn-primary">
@@ -142,7 +117,6 @@ export async function initSettings(container) {
 
     document.getElementById('save-all-btn').addEventListener('click', saveAllSettings);
     document.getElementById('save-profile-btn').addEventListener('click', saveProfile);
-    document.getElementById('save-notifications-btn').addEventListener('click', saveNotifications);
     document.getElementById('close-other-sessions-btn').addEventListener('click', closeOthers);
     document.getElementById('setting-language').addEventListener('change', saveLanguage);
     document.getElementById('setting-currency').addEventListener('change', () => saveAllSettings());
@@ -165,9 +139,6 @@ async function loadSettings() {
             radio.checked = radio.value === (settings.theme || 'light');
         });
 
-        document.getElementById('notif-expenses').checked = settings.notificationsExpenses !== false;
-        document.getElementById('notif-budget').checked = settings.notificationsBudget !== false;
-        document.getElementById('notif-monthly').checked = settings.notificationsMonthly === true;
 
         document.getElementById('settings-loading').style.display = 'none';
         document.getElementById('settings-content').style.display = 'grid';
@@ -205,6 +176,7 @@ async function saveLanguage(event) {
 }
 
 async function saveAllSettings() {
+    if (!hasValidEmail()) return;
     const theme = document.querySelector('input[name="theme"]:checked')?.value || 'light';
     const currency = document.getElementById('setting-currency').value;
 
@@ -215,26 +187,19 @@ async function saveAllSettings() {
         userName: document.getElementById('setting-name').value,
         userEmail: document.getElementById('setting-email').value,
         currency,
-        theme,
-        notificationsExpenses: document.getElementById('notif-expenses').checked,
-        notificationsBudget: document.getElementById('notif-budget').checked,
-        notificationsMonthly: document.getElementById('notif-monthly').checked
+        theme
     }, 'settings.saved');
 }
 
+/** El camp no és dins de cap formulari: sense demanar-ho, el navegador no el comprova. */
+const hasValidEmail = () => document.getElementById('setting-email').reportValidity();
+
 async function saveProfile() {
+    if (!hasValidEmail()) return;
     await saveWithStatus({
         userName: document.getElementById('setting-name').value,
         userEmail: document.getElementById('setting-email').value
     }, 'settings.profile-saved');
-}
-
-async function saveNotifications() {
-    await saveWithStatus({
-        notificationsExpenses: document.getElementById('notif-expenses').checked,
-        notificationsBudget: document.getElementById('notif-budget').checked,
-        notificationsMonthly: document.getElementById('notif-monthly').checked
-    }, 'settings.notifications-saved');
 }
 
 const SESSION_DATE = { dateStyle: 'medium', timeStyle: 'short' };

@@ -1,5 +1,5 @@
 import {
-    getCategories, createCategory, updateCategory, deleteCategory, escapeHtml
+    getCategories, createCategory, updateCategory, deleteCategory, escapeHtml, getBudgets
 } from '../../api.js';
 import { categoryOptions, sectionLabel } from '../../categoryOptions.js';
 import { t } from '../../i18n.js';
@@ -284,6 +284,14 @@ function closeModal() {
     modal.classList.remove('flex');
 }
 
+/** Esborrar una categoria esborra també el que té al pressupost: s'ha de dir abans. */
+async function deleteQuestion(category) {
+    const allocations = (await getBudgets()).filter(budget => budget.category?.id === category.id).length;
+    return allocations > 0
+        ? t('categories.delete-confirm-budgets', { name: category.nom, count: allocations })
+        : t('categories.delete-confirm', { name: category.nom });
+}
+
 async function handleListClick(event) {
     const button = event.target.closest('button[data-action]');
     if (!button) return;
@@ -300,8 +308,8 @@ async function handleListClick(event) {
     }
 
     if (button.dataset.action === 'delete') {
-        if (!confirm(t('categories.delete-confirm', { name: category.nom }))) return;
         try {
+            if (!confirm(await deleteQuestion(category))) return;
             await deleteCategory(id);
             await loadCategories();
         } catch (error) {

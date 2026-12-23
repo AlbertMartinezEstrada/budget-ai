@@ -1,9 +1,10 @@
-import { getRecurringTransactions, getRecurringTransaction, createRecurringTransaction, updateRecurringTransaction, deleteRecurringTransaction, processRecurring, getCategories, formatCurrency, escapeHtml } from '../../api.js';
+import { getRecurringTransactions, getRecurringTransaction, createRecurringTransaction, updateRecurringTransaction, deleteRecurringTransaction, processRecurring, getCategories, getAccounts, formatCurrency, escapeHtml } from '../../api.js';
 import {
     categoryOptions, leafCategories, sectionOfCategory, EXPENSE_SECTIONS, INCOME_SECTIONS
 } from '../../categoryOptions.js';
-import { t, formatDate } from '../../i18n.js';
+import { t, formatDate, formatList } from '../../i18n.js';
 import { submitOnce } from '../../submitOnce.js';
+import { dateInputValue } from '../../dates.js';
 
 /** El nom de cada freqüència; el codi és el que desa el backend. */
 const FREQUENCY_LABELS = {
@@ -69,6 +70,11 @@ export async function initRecurring(container) {
                         <select id="recurring-category" required class="form-control"></select>
                     </div>
                     <div>
+                        <label class="block text-sm font-medium mb-1" for="recurring-account">${t('common.account')}</label>
+                        <select id="recurring-account" class="form-control"></select>
+                        <p class="text-xs text-gray-500 dark:text-slate-400 mt-1">${t('recurring.account-hint')}</p>
+                    </div>
+                    <div>
                         <label class="block text-sm font-medium mb-1" for="recurring-description">${t('common.description')}</label>
                         <textarea id="recurring-description" class="form-control" rows="2"></textarea>
                     </div>
@@ -81,7 +87,7 @@ export async function initRecurring(container) {
         </div>
     `;
 
-    await loadCategoriesSelect();
+    await Promise.all([loadCategoriesSelect(), loadAccountsSelect()]);
     await loadRecurrings();
 
     document.getElementById('add-recurring-btn').addEventListener('click', () => openModal());
@@ -102,6 +108,19 @@ async function loadCategoriesSelect() {
         fillCategorySelect(document.getElementById('recurring-type').value);
     } catch (error) {
         console.error('Error loading categories:', error);
+    }
+}
+
+async function loadAccountsSelect() {
+    const select = document.getElementById('recurring-account');
+    const withoutAccount = `<option value="">${t('recurring.no-account')}</option>`;
+    try {
+        const accounts = await getAccounts();
+        select.innerHTML = withoutAccount
+            + accounts.map(account => `<option value="${account.id}">${escapeHtml(account.nom)}</option>`).join('');
+    } catch (error) {
+        select.innerHTML = withoutAccount;
+        console.error('Error loading accounts:', error);
     }
 }
 
@@ -149,7 +168,7 @@ function renderRecurrings(recurrings) {
                     </div>
                     <div>
                         <h3 class="font-semibold">${escapeHtml(item.nom)}</h3>
-                        <span class="text-xs text-gray-500 dark:text-slate-400">${escapeHtml(frequencyLabel(item.frequencia))} • ${formatDate(item.proxima_data)}</span>
+                        <span class="text-xs text-gray-500 dark:text-slate-400">${escapeHtml(frequencyLabel(item.frequencia))} • ${formatDate(item.proxima_data)}${item.account ? ` • ${escapeHtml(item.account.nom)}` : ''}</span>
                     </div>
                 </div>
                 <div class="flex gap-1">
@@ -213,8 +232,6 @@ function openModal(recurring = null) {
     const title = document.getElementById('modal-title');
     const form = document.getElementById('recurring-form');
 
-    const today = new Date().toISOString().split('T')[0];
-
     if (recurring) {
         title.textContent = t('recurring.edit-title');
         document.getElementById('recurring-id').value = recurring.id;
@@ -224,6 +241,7 @@ function openModal(recurring = null) {
         document.getElementById('recurring-frequency').value = recurring.frequencia;
         document.getElementById('recurring-next-date').value = recurring.proxima_data;
         fillCategorySelect(recurring.tipus, recurring.category?.id);
+        document.getElementById('recurring-account').value = recurring.account?.id ?? '';
         document.getElementById('recurring-description').value = recurring.descripcio || '';
     } else {
         title.textContent = t('recurring.add-title');
@@ -231,7 +249,10 @@ function openModal(recurring = null) {
         document.getElementById('recurring-id').value = '';
         // Després del reset: abans la data es posava primer i el reset la
         // tornava a deixar buida.
-        document.getElementById('recurring-next-date').value = today;
+        document.getElementById('recurring-next-date').value = dateInputValue();
+        // La primera de la llista és «diària»: sense mirar-ho, processar dos
+        // mesos vençuts d'un lloguer en crearia seixanta moviments.
+        document.getElementById('recurring-frequency').value = 'MENSUAL';
         fillCategorySelect(document.getElementById('recurring-type').value);
     }
 
@@ -285,6 +306,8 @@ async function handleSubmit(event) {
         frequencia: document.getElementById('recurring-frequency').value,
         proxima_data: document.getElementById('recurring-next-date').value,
         descripcio: document.getElementById('recurring-description').value,
+        // -1 treu el compte: en una edició, no enviar-lo deixaria el que hi havia.
+        account: { id: Number.parseInt(document.getElementById('recurring-account').value, 10) || -1 },
         ...(categoryId && { category: { id: parseInt(categoryId) } })
     };
 
@@ -304,9 +327,14 @@ async function handleSubmit(event) {
 }
 
 async function handleProcess() {
+    if (!confirm(t('recurring.process-confirm'))) return;
     try {
-        const result = await processRecurring();
-        alert(t('recurring.processed', { count: result.length || 0 }));
+        const { creats: created, sense_compte: withoutAccount } = await processRecurring();
+        const messages = [created > 0 ? t('recurring.processed', { count: created }) : t('recurring.nothing-processed')];
+        if (withoutAccount.length > 0) {
+            messages.push(t('recurring.skipped-without-account', { names: formatList(withoutAccount) }));
+        }
+        alert(messages.join('\n\n'));
         await loadRecurrings();
     } catch (error) {
         alert(error.message || t('recurring.process-failed'));

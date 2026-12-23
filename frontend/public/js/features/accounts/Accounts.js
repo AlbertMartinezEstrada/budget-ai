@@ -46,7 +46,7 @@ export async function initAccounts(container) {
                         </select>
                     </div>
                     <div>
-                        <label class="block text-sm font-medium mb-1" for="account-balance">${t('accounts.initial-balance')}</label>
+                        <label class="block text-sm font-medium mb-1" for="account-balance" id="account-balance-label">${t('accounts.initial-balance')}</label>
                         <input type="number" id="account-balance" step="0.01" value="0" class="form-control">
                     </div>
                     <div>
@@ -162,6 +162,10 @@ function openModal(account = null) {
     const modal = document.getElementById('account-modal');
     const title = document.getElementById('modal-title');
     const form = document.getElementById('account-form');
+
+    // En editar es canvia el saldo d'ara, no el que hi havia en crear-lo.
+    document.getElementById('account-balance-label').textContent =
+        t(account ? 'accounts.current-balance' : 'accounts.initial-balance');
 
     if (account) {
         title.textContent = t('accounts.edit-title');
