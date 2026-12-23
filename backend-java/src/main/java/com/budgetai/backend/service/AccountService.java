@@ -2,6 +2,7 @@ package com.budgetai.backend.service;
 
 import com.budgetai.backend.model.Account;
 import com.budgetai.backend.repository.AccountRepository;
+import com.budgetai.backend.repository.ImportRuleRepository;
 import com.budgetai.backend.repository.RecurringTransactionRepository;
 import com.budgetai.backend.repository.TransactionRepository;
 import com.budgetai.backend.repository.TransferRepository;
@@ -24,6 +25,9 @@ public class AccountService {
 
     @Autowired
     private TransferRepository transferRepository;
+
+    @Autowired
+    private ImportRuleRepository importRuleRepository;
 
     @Autowired
     private RecurringTransactionRepository recurringTransactionRepository;
@@ -49,6 +53,7 @@ public class AccountService {
     /** Un nom de només espais deixava una targeta sense nom que no se sabia què era. */
     private static String requireName(String name) {
         if (name == null || name.isBlank()) throw new InvalidInputException("common.name-missing");
+        InputLimits.requireNameFits(name.strip(), InputLimits.SHORT_NAME);
         return name.strip();
     }
 
@@ -96,6 +101,13 @@ public class AccountService {
             throw new ConflictException("accounts.delete-has-recurring", "count", recurringCount);
         }
 
+        // La regla es quedaria activa i sense fer res.
+        long ruleCount = importRuleRepository.countByTransferAccount(id);
+        if (ruleCount > 0) {
+            throw new ConflictException("accounts.delete-has-rules", "count", ruleCount);
+        }
+
+        recurringTransactionRepository.clearAccount(id);
         accountRepository.deleteById(id);
     }
 

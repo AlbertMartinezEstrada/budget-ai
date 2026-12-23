@@ -17,6 +17,11 @@ import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
+import java.time.format.ResolverStyle;
+import java.nio.charset.CodingErrorAction;
+import java.nio.charset.Charset;
+import java.nio.charset.CharacterCodingException;
+import java.nio.ByteBuffer;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
@@ -25,6 +30,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 /**
  * Converteix un extracte bancari en moviments.
@@ -53,6 +59,17 @@ public class BankReaderService {
         Transaction read(CSVRecord csvRecord);
     }
 
+    /**
+     * Un import: el signe, la moneda davant o darrere («1.500,00 EUR», «$45.30»)
+     * i les xifres, amb punts, comes, espais o apòstrofs.
+     */
+    private static final Pattern AMOUNT = Pattern.compile("(?<open>\\()?\\s*(?:(?<before>-)|\\+)?\\s*[\\p{Sc}\\p{L}]{0,4}\\s*"
+            + "(?:(?<inside>-)|\\+)?\\s*(?<number>[.,]?[0-9][0-9.,'’\\s\\u00A0\\u202F]*)[\\p{Sc}\\p{L}]{0,4}\\s*(?<after>-)?\\s*(?<close>\\))?");
+
+    /** Estricte: si no, un 31/02 es convertia en 28/02 sense avisar. */
+    private static final DateTimeFormatter DAY_MONTH_YEAR =
+            DateTimeFormatter.ofPattern("dd/MM/uuuu").withResolverStyle(ResolverStyle.STRICT);
+
     private final TransactionHasher transactionHasher;
 
     public BankReaderService(TransactionHasher transactionHasher) {
@@ -67,7 +84,7 @@ public class BankReaderService {
      * només afegiria un pas i una manera d'equivocar-se.
      */
     public List<Transaction> readBankCsv(MultipartFile file) throws IOException {
-        String content = new String(file.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        String content = decode(file.getInputStream().readAllBytes());
         // Alguns bancs exporten amb BOM i la primera columna deixa de tenir el
         // nom que diu la capçalera.
         if (content.startsWith("\uFEFF")) content = content.substring(1);
@@ -89,6 +106,25 @@ public class BankReaderService {
         }
         return readRows(content, delimiterOf(header), Message.of("upload.format-classic"), this::readClassicRow,
                 new String[] {"Fecha"}, new String[] {"Concepto"}, new String[] {"Importe"});
+    }
+
+    /**
+     * El text del fitxer: en UTF-8 i, si no ho és, en Windows-1252.
+     *
+     * L'Excel en Windows desa els CSV en Windows-1252. Llegits com a UTF-8,
+     * «CAFÈ» quedava «CAF�» i cap regla amb accents no el reconeixia. Un
+     * text amb accents en Windows-1252 gairebé mai és UTF-8 vàlid, així que
+     * n'hi ha prou de provar-ho.
+     */
+    private static String decode(byte[] bytes) {
+        try {
+            return StandardCharsets.UTF_8.newDecoder()
+                    .onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT)
+                    .decode(ByteBuffer.wrap(bytes)).toString();
+        } catch (CharacterCodingException exception) {
+            return new String(bytes, Charset.forName("windows-1252"));
+        }
     }
 
     /**
@@ -168,6 +204,7 @@ public class BankReaderService {
             List<Transaction> transactions = new ArrayList<>();
             for (CSVRecord csvRecord : csvParser) {
                 try {
+                    requireFilled(csvParser, csvRecord, required);
                     Transaction transaction = rowReader.read(csvRecord);
                     if (transaction != null) transactions.add(transaction);
                 } catch (IllegalArgumentException exception) {
@@ -231,18 +268,38 @@ public class BankReaderService {
         };
     }
 
+    /**
+     * Una fila tallada, amb menys columnes que la capçalera.
+     *
+     * Només miren les columnes obligatòries: hi ha bancs que no escriuen les
+     * últimes si són buides. Sense això, l'error era el text en anglès de la
+     * llibreria.
+     */
+    private static void requireFilled(CSVParser csvParser, CSVRecord csvRecord, String[]... required) {
+        for (String[] alternatives : required) {
+            for (String name : alternatives) {
+                csvParser.getHeaderNames().stream()
+                        .filter(column -> column.equalsIgnoreCase(name) && !csvRecord.isSet(column))
+                        .findFirst()
+                        .ifPresent(column -> {
+                            throw new InvalidInputException("upload.cell-missing", "column", column);
+                        });
+            }
+        }
+    }
+
     private static String abbreviate(String text, int length) {
         return text.length() <= length ? text : text.substring(0, length) + "…";
     }
 
     /** El format de sempre: Fecha;Concepto;Importe. */
     private Transaction readClassicRow(CSVRecord csvRecord) {
-        String rawBalance = csvRecord.isMapped("Saldo") ? csvRecord.get("Saldo") : null;
+        String rawBalance = csvRecord.isSet("Saldo") ? csvRecord.get("Saldo") : null;
 
-        BigDecimal amount = cleanNumber(csvRecord.get("Importe"));
+        BigDecimal amount = requiredNumber(csvRecord.get("Importe"));
         BigDecimal balance = (rawBalance != null) ? cleanNumber(rawBalance) : null;
 
-        return build(parseDate(csvRecord.get("Fecha"), DateTimeFormatter.ofPattern("dd/MM/yyyy"),
+        return build(parseDate(csvRecord.get("Fecha"), DAY_MONTH_YEAR,
                         Message.of("upload.pattern-day-month-year")),
                 csvRecord.get("Concepto"), amount, balance);
     }
@@ -280,7 +337,7 @@ public class BankReaderService {
 
         String concept = firstNonBlank(column(csvRecord, "description"),
                 column(csvRecord, "counterparty_name"), column(csvRecord, "name"), column(csvRecord, "type"));
-        return build(date, concept, net, null);
+        return inCurrency(build(date, concept, net, null), column(csvRecord, "currency"));
     }
 
     /**
@@ -342,7 +399,7 @@ public class BankReaderService {
     private Transaction readRevolutRow(CSVRecord csvRecord) {
         if (!isCompleted(column(csvRecord, "Estado", "Estat", "State"))) return null;
 
-        BigDecimal amount = cleanNumber(column(csvRecord, "Montante", "Amount", "Importe"));
+        BigDecimal amount = requiredNumber(column(csvRecord, "Montante", "Amount", "Importe"));
         BigDecimal fee = cleanNumber(column(csvRecord, "Comissão", "Comissao", "Fee", "Comisión", "Comision"));
         BigDecimal net = amount.subtract(fee);
 
@@ -358,13 +415,20 @@ public class BankReaderService {
             concept = column(csvRecord, "Tipo", "Type");
         }
 
-        return build(date, concept, net, cleanNumber(column(csvRecord, "Saldo", "Balance")));
+        return inCurrency(build(date, concept, net, cleanNumber(column(csvRecord, "Saldo", "Balance"))),
+                column(csvRecord, "Moeda", "Currency", "Moneda", "Divisa"));
+    }
+
+    /** La moneda que diu el fitxer, per avisar a la revisió si no és la del compte. */
+    private static Transaction inCurrency(Transaction transaction, String currency) {
+        if (currency != null && !currency.isBlank()) transaction.setStatementCurrency(currency.trim().toUpperCase(Locale.ROOT));
+        return transaction;
     }
 
     /** Els noms de columna canvien amb l'idioma de l'exportació. */
     private String column(CSVRecord record, String... names) {
         for (String name : names) {
-            if (record.isMapped(name)) return record.get(name);
+            if (record.isSet(name)) return record.get(name);
         }
         return null;
     }
@@ -410,6 +474,12 @@ public class BankReaderService {
         return transaction;
     }
 
+    /** L'import del moviment: a diferència de la comissió o el saldo, no pot faltar. */
+    private BigDecimal requiredNumber(String rawAmount) {
+        if (rawAmount == null || rawAmount.isBlank()) throw new InvalidInputException("upload.amount-missing");
+        return cleanNumber(rawAmount);
+    }
+
     /**
      * Converteix un import d'extracte bancari a BigDecimal.
      *
@@ -418,12 +488,27 @@ public class BankReaderService {
      * multiplicava per 100 qualsevol import en format anglosaxó ("45.30" es
      * convertia en 4530). Ara es detecta quin és el separador decimal mirant
      * quin dels dos apareix més a la dreta.
+     *
+     * El que no s'entén atura la importació. Abans s'esborrava tot el que no
+     * fos xifra: «(20,00)» i «−45,30» amb el menys tipogràfic perdien el signe i
+     * entraven com a ingrés, «abc» com a 0 € i «1e3» com a 13 €.
      */
     private BigDecimal cleanNumber(String rawAmount) {
         if (rawAmount == null || rawAmount.isBlank()) return BigDecimal.ZERO;
 
-        String cleaned = rawAmount.replaceAll("[^0-9,.\\-]", "").trim();
-        if (cleaned.isEmpty() || cleaned.equals("-")) return BigDecimal.ZERO;
+        Matcher written = AMOUNT.matcher(rawAmount.strip().replaceAll("[\u2212\u2013]", "-"));
+        if (!written.matches()) {
+            throw new InvalidInputException(Message.of("upload.amount-unreadable", "value", rawAmount));
+        }
+        // En comptabilitat, un negatiu s'escriu entre parèntesis; alguns bancs
+        // posen el signe al final.
+        long negativeMarks = Stream.of("open", "before", "inside", "after")
+                .filter(mark -> written.group(mark) != null).count();
+        boolean negative = negativeMarks == 1;
+        if (negativeMarks > 1 || (written.group("open") != null) != (written.group("close") != null)) {
+            throw new InvalidInputException(Message.of("upload.amount-unreadable", "value", rawAmount));
+        }
+        String cleaned = written.group("number").replaceAll("[^0-9,.]", "");
 
         int lastComma = cleaned.lastIndexOf(',');
         int lastDot = cleaned.lastIndexOf('.');
@@ -452,7 +537,8 @@ public class BankReaderService {
         }
 
         try {
-            return new BigDecimal(cleaned).setScale(2, RoundingMode.HALF_UP);
+            BigDecimal value = new BigDecimal(cleaned).setScale(2, RoundingMode.HALF_UP);
+            return negative ? value.negate() : value;
         } catch (NumberFormatException exception) {
             // Abans es retornava 0.0 en silenci i el moviment es desava amb
             // import zero. Millor avortar la importació que corrompre les dades.

@@ -10,5 +10,6 @@ import java.util.Optional;
 @Repository
 public interface AccountRepository extends JpaRepository<Account, Long> {
     List<Account> findByActiveTrue();
-    Optional<Account> findByName(String name);
+    /** El primer que es va crear: res no impedeix que n'hi hagi dos amb el mateix nom. */
+    Optional<Account> findFirstByNameOrderById(String name);
 }

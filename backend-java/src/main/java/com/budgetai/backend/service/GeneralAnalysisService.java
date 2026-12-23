@@ -50,7 +50,7 @@ public class GeneralAnalysisService {
     /** Fins on una despesa és petita: el cafè, el pa, la màquina de vending. */
     static final BigDecimal SMALL_EXPENSE = new BigDecimal("10.00");
     /** On cau el que no té categoria quan es desa (TransactionController). */
-    static final String UNCLASSIFIED_CATEGORY = "Altres";
+    static final String UNCLASSIFIED_CATEGORY = Category.UNCATEGORIZED;
 
     @Autowired
     private TransactionRepository transactionRepository;

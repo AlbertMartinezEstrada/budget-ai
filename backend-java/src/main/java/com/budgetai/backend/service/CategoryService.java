@@ -2,6 +2,7 @@ package com.budgetai.backend.service;
 
 import com.budgetai.backend.model.Category;
 import com.budgetai.backend.repository.CategoryRepository;
+import com.budgetai.backend.repository.ImportRuleRepository;
 import com.budgetai.backend.repository.RecurringTransactionRepository;
 import com.budgetai.backend.repository.TransactionPartRepository;
 import com.budgetai.backend.repository.TransactionRepository;
@@ -18,17 +19,20 @@ public class CategoryService {
     private final TransactionRepository transactionRepository;
     private final TransactionPartRepository transactionPartRepository;
     private final RecurringTransactionRepository recurringTransactionRepository;
+    private final ImportRuleRepository importRuleRepository;
     private final CategoryHierarchyService hierarchyService;
 
     public CategoryService(CategoryRepository categoryRepository,
                            TransactionRepository transactionRepository,
                            TransactionPartRepository transactionPartRepository,
                            RecurringTransactionRepository recurringTransactionRepository,
+                           ImportRuleRepository importRuleRepository,
                            CategoryHierarchyService hierarchyService) {
         this.categoryRepository = categoryRepository;
         this.transactionRepository = transactionRepository;
         this.transactionPartRepository = transactionPartRepository;
         this.recurringTransactionRepository = recurringTransactionRepository;
+        this.importRuleRepository = importRuleRepository;
         this.hierarchyService = hierarchyService;
     }
 
@@ -40,20 +44,30 @@ public class CategoryService {
         return categoryRepository.findById(id);
     }
 
+    /** @param moveTransactions si el grup triat ja tenia moviments, passar-los a aquesta */
     @Transactional
-    public Category create(Category category) {
+    public Category create(Category category, boolean moveTransactions) {
         category.setName(requireFreeName(category.getName(), null));
         validateParent(category, null);
-        return categoryRepository.save(category);
+        Category saved = categoryRepository.save(category);
+        emptyNewGroup(saved, moveTransactions);
+        return saved;
     }
 
     /** Actualització parcial: un camp absent no esborra el valor desat. */
     @Transactional
-    public Category update(Long id, Category changes) {
+    public Category update(Long id, Category changes, boolean moveTransactions) {
         Category category = categoryRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException("not-found.category", id));
 
-        if (changes.getName() != null) category.setName(requireFreeName(changes.getName(), id));
+        if (changes.getName() != null) {
+            String newName = requireFreeName(changes.getName(), id);
+            if (!newName.equals(category.getName())) {
+                requireNotUncategorized(category, "categories.uncategorized-rename");
+                importRuleRepository.renameCategory(category.getName(), newName);
+                category.setName(newName);
+            }
+        }
 
         // La naturalesa també es pot buidar: en un grup vol dir "torna a
         // deduir la secció de les subcategories". Com que un camp absent no
@@ -73,7 +87,44 @@ public class CategoryService {
             validateParent(category, id);
         }
 
-        return categoryRepository.save(category);
+        Category saved = categoryRepository.save(category);
+        if (changes.getParentId() != null) emptyNewGroup(saved, moveTransactions);
+        return saved;
+    }
+
+    private static void requireNotUncategorized(Category category, String errorKey) {
+        if (Category.UNCATEGORIZED.equals(category.getName())) {
+            throw new InvalidInputException(errorKey, "name", category.getName());
+        }
+    }
+
+    /**
+     * Una categoria que passa a ser grup no pot quedar-se els seus moviments.
+     *
+     * El pressupost suma un grup per les seves subcategories, i el que ja s'havia
+     * gastat a Transport desapareixia en crear-hi «Metro» a dins; l'anàlisi el
+     * continuava comptant. Es pregunta, i si es diu que sí passen a la
+     * subcategoria nova, amb els recurrents i les regles.
+     */
+    private void emptyNewGroup(Category child, boolean moveTransactions) {
+        if (child.getParentId() == null) return;
+        Category group = categoryRepository.findById(child.getParentId()).orElseThrow();
+        requireNotUncategorized(group, "categories.uncategorized-group");
+
+        long used = transactionRepository.countByCategoryId(group.getId())
+                + transactionPartRepository.countByCategory(group.getId())
+                + recurringTransactionRepository.countByCategory(group.getId());
+        if (used == 0) return;
+        if (categoryRepository.existsByParentId(child.getId())) {
+            throw new InvalidInputException("categories.group-in-use", "group", group.getName(), "count", used);
+        }
+        if (!moveTransactions) {
+            throw new ConflictException("categories.group-move", "group", group.getName(), "name", child.getName(), "count", used);
+        }
+        transactionRepository.moveToCategory(group.getId(), child, child.getName());
+        transactionPartRepository.moveToCategory(group.getId(), child);
+        recurringTransactionRepository.moveToCategory(group.getId(), child);
+        importRuleRepository.renameCategory(group.getName(), child.getName());
     }
 
     /**
@@ -85,6 +136,7 @@ public class CategoryService {
     private String requireFreeName(String name, Long ownId) {
         if (name == null || name.isBlank()) throw new InvalidInputException("common.name-missing");
         String cleanName = name.strip();
+        InputLimits.requireNameFits(cleanName, InputLimits.SHORT_NAME);
         categoryRepository.findByName(cleanName)
                 .filter(existing -> !existing.getId().equals(ownId))
                 .ifPresent(existing -> {
@@ -110,13 +162,18 @@ public class CategoryService {
         if (categoryRepository.findById(parentId).isEmpty()) {
             throw new InvalidInputException("categories.group-missing", "id", parentId);
         }
-        if (ownId != null && hierarchyService.loadTree().leafIdsOf(ownId).contains(parentId)) {
+        if (ownId != null && hierarchyService.loadTree().isInside(parentId, ownId)) {
             throw new InvalidInputException("categories.group-inside-itself");
         }
     }
 
     @Transactional
     public void delete(Long id) {
+        Category category = categoryRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException("not-found.category", id));
+        if (Category.UNCATEGORIZED.equals(category.getName())) {
+            throw new ConflictException("categories.uncategorized-delete", "name", category.getName());
+        }
         // Les parts de moviments dividits també hi pengen: sense comptar-les,
         // esborrar la categoria fallaria per la clau forana amb un error intern.
         long used = transactionRepository.countByCategoryId(id) + transactionPartRepository.countByCategory(id);
@@ -131,6 +188,11 @@ public class CategoryService {
         long recurring = recurringTransactionRepository.countByCategory(id);
         if (recurring > 0) {
             throw new ConflictException("categories.delete-has-recurring", "count", recurring);
+        }
+        // La regla continuaria posant una categoria que ja no existeix.
+        long rules = importRuleRepository.countByCategoryName(category.getName());
+        if (rules > 0) {
+            throw new ConflictException("categories.delete-has-rules", "count", rules);
         }
         categoryRepository.deleteById(id);
     }

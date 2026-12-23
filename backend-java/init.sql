@@ -180,6 +180,9 @@ CREATE TABLE IF NOT EXISTS recurring_transactions (
     tipus VARCHAR(20) CHECK (tipus IN ('EXPENSE', 'INCOME')) NOT NULL,
     frequencia VARCHAR(50) CHECK (frequencia IN ('DIARIA', 'SETMANAL', 'MENSUAL', 'TRIMESTRAL', 'ANUAL')) NOT NULL,
     proxima_data DATE NOT NULL,
+    -- El dia del mes triat: el 31 de gener passa al 28 de febrer i torna al 31.
+    -- NULL = el dia de proxima_data.
+    dia_carrec INTEGER,
     account_id BIGINT REFERENCES accounts(id),
     activa BOOLEAN DEFAULT TRUE,
     descripcio TEXT,

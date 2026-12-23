@@ -55,12 +55,13 @@ public class TransactionHasher {
      * Numera les línies idèntiques d'un fitxer i en refà el hash.
      *
      * Amb saldo no cal: dues línies iguals també en el saldo són la mateixa,
-     * repetida perquè algú ha enganxat dos extractes.
+     * repetida perquè algú ha enganxat dos extractes. Un saldo a zero és una
+     * columna buida.
      */
     public void numberRepeatedLines(List<Transaction> fileLines) {
         Map<String, Integer> timesSeen = new HashMap<>();
         for (Transaction line : fileLines) {
-            if (line.getBalance() != null) continue;
+            if (line.getBalance() != null && line.getBalance().signum() != 0) continue;
             int occurrence = timesSeen.merge(hash(line), 1, Integer::sum);
             if (occurrence == 1) continue;
             line.setFileOccurrence(occurrence);

@@ -31,8 +31,8 @@ docker compose logs -f backend        # logs
 scripts\backup.bat                    # copia de la base de datos (backup.sh fuera de Windows)
 scripts/migrate.sh                    # aplica las migraciones pendientes (copia antes; --estat para ver cuáles)
 
-cd backend-java && ./gradlew test              # 347 unitarios, sin Docker
-cd backend-java && ./gradlew integrationTest   # 246, requieren Docker
+cd backend-java && ./gradlew test              # 355 unitarios, sin Docker
+cd backend-java && ./gradlew integrationTest   # 267, requieren Docker
 cd frontend && npm test                        # 156
 cd frontend && npm run test:navegador          # todas las vistas en un navegador (ver abajo)
 ```
@@ -264,7 +264,13 @@ aparte en el presupuesto (`gastat_del_fons`) y no resta de «Sin destinar». Un
 regalo pagado desde Principal con una categoría de ahorro cuenta como ahorro (el
 usuario lo aceptó: las compras van en una categoría de gasto). «Altres», donde
 caen los movimientos sin categoría, está en Gast mensual: dentro de un bloque de
-ahorro contaría como ahorro.
+ahorro contaría como ahorro. El código la busca por el nombre
+(`Category.UNCATEGORIZED`): no se puede renombrar, borrar ni convertir en grupo.
+
+**Una categoría con movimientos no pasa a ser un grupo en silencio**: el backend
+responde 409 con la pregunta y, con `moure_moviments=true`, los pasa a la
+subcategoría nueva. Las reglas de importación guardan el nombre de la categoría:
+al renombrarla se renombran con ella.
 
 **Lo que se reparte es la suma de los ingresos**, no el sueldo: el sueldo es un
 bloque de ingreso más. Cada hoja aporta el **mayor** entre su previsión y lo
@@ -286,7 +292,9 @@ una recurrente va siempre a una hoja de su sentido (lo valida
 en ningún sitio y nada lo decía. Un cambio vale **desde un mes en adelante**: no se
 modifica la fila, se cierra la versión vieja (`vigent_fins`) y se abre otra
 (`vigent_des_de`). Todo lo que lea recurrentes para un mes tiene que filtrar
-por esa vigencia; si no, las dos versiones sumarían. Un importe puesto en el
+por esa vigencia; si no, las dos versiones sumarían. La fecha siguiente se
+calcula con `advanceNextDate`, que respeta `dia_carrec`; con `plusMonths` uno del
+31 acababa en el 28. Un importe puesto en el
 presupuesto de un mes solo vale para ese mes.
 
 ### 8. Un traspaso entre tus cuentas no es ni gasto ni ingreso

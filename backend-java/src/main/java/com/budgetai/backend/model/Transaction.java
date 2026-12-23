@@ -186,6 +186,17 @@ public class Transaction {
     private PossibleRepeat possibleRepeat;
 
     /**
+     * En revisar un extracte, la moneda de la línia si no és la del compte. No
+     * es desa: la pantalla desmarca la línia i ho diu, perquè 3,50 USD no
+     * entrin com a 3,50 €.
+     */
+    @Transient
+    @JsonProperty(value = "moneda_extracte", access = JsonProperty.Access.READ_ONLY)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private String statementCurrency;
+
+    /**
      * Quina de les línies idèntiques del fitxer és aquesta: 2 per al segon
      * viatge de metro del mateix dia. Buit si no n'hi ha cap altra abans.
      *

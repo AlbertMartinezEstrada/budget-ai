@@ -22,6 +22,7 @@ import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
+import java.time.DateTimeException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -139,11 +140,19 @@ public class ApiErrorHandler {
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<Map<String, Object>> integrity(DataIntegrityViolationException exception,
                                                          HttpServletRequest request) {
+        String known = ClientErrors.databaseLimit(exception);
+        if (known != null) return error(HttpStatus.BAD_REQUEST, known, request);
         String internal = ClientErrors.messageFor(exception, request.getRequestURI());
         return error(HttpStatus.CONFLICT, Messages.get("errors.integrity", "detail", internal), request);
     }
 
-    /** Qualsevol altra cosa és nostra: el detall va al log, amb una referència per trobar-lo. */
+    /** El mes 13 o l'any 0: no hi ha cap dia que ho sigui. */
+    @ExceptionHandler(DateTimeException.class)
+    public ResponseEntity<Map<String, Object>> impossibleDate(DateTimeException exception, HttpServletRequest request) {
+        LOG.warn("{}: {}", request.getRequestURI(), exception.getMessage());
+        return error(HttpStatus.BAD_REQUEST, Messages.get("errors.impossible-date"), request);
+    }
+
     /**
      * El navegador ha tallat la connexió a mitja resposta: s'ha canviat de
      * vista o s'ha tancat la pestanya mentre carregava. No és cap error del
@@ -155,6 +164,7 @@ public class ApiErrorHandler {
         LOG.debug("El client ha tallat la connexió: {}", exception.getMessage());
     }
 
+    /** Qualsevol altra cosa és nostra: el detall va al log, amb una referència per trobar-lo. */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, Object>> unexpected(Exception exception, HttpServletRequest request) {
         return error(HttpStatus.INTERNAL_SERVER_ERROR, ClientErrors.messageFor(exception, request.getRequestURI()),

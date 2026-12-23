@@ -1,7 +1,9 @@
 package com.budgetai.backend.repository;
 
+import com.budgetai.backend.model.Category;
 import com.budgetai.backend.model.RecurringTransaction;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -15,8 +17,18 @@ public interface RecurringTransactionRepository extends JpaRepository<RecurringT
     List<RecurringTransaction> findByActiveTrue();
 
     // Escrites i no derivades del nom, com a TransactionRepository.
-    @Query("SELECT count(recurring) FROM RecurringTransaction recurring WHERE recurring.account.id = :accountId")
+    /** Els que encara poden crear càrrecs: una versió tancada ja no en farà servir el compte. */
+    @Query("SELECT count(recurring) FROM RecurringTransaction recurring WHERE recurring.account.id = :accountId"
+            + " AND (recurring.validUntil IS NULL OR recurring.nextDate <= recurring.validUntil)")
     long countByAccount(@Param("accountId") Long accountId);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE RecurringTransaction recurring SET recurring.account = NULL WHERE recurring.account.id = :accountId")
+    void clearAccount(@Param("accountId") Long accountId);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE RecurringTransaction recurring SET recurring.category = :target WHERE recurring.category.id = :sourceId")
+    void moveToCategory(@Param("sourceId") Long sourceId, @Param("target") Category target);
 
     @Query("SELECT count(recurring) FROM RecurringTransaction recurring WHERE recurring.category.id = :categoryId")
     long countByCategory(@Param("categoryId") Long categoryId);

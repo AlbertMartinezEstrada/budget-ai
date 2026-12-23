@@ -76,6 +76,7 @@ public class BudgetService {
     @Transactional
     public Budget createBudget(Budget budget) {
         requireOrderedPeriod(budget);
+        requirePercentageInRange(budget.getPercentage());
         requireNotRepeated(budget);
         return budgetRepository.save(budget);
     }
@@ -93,6 +94,9 @@ public class BudgetService {
                     // Un percentatge negatiu vol dir "treu-me'l": és el conveni per
                     // distingir-ho de "no l'he enviat" en una actualització parcial.
                     if (updatedBudget.getPercentage() != null) {
+                        if (updatedBudget.getPercentage().signum() >= 0) {
+                            requirePercentageInRange(updatedBudget.getPercentage());
+                        }
                         budget.setPercentage(updatedBudget.getPercentage().signum() < 0
                                 ? null : updatedBudget.getPercentage());
                     }
@@ -104,6 +108,13 @@ public class BudgetService {
                     return budgetRepository.save(budget);
                 })
                 .orElseThrow(() -> new NotFoundException("not-found.budget", id));
+    }
+
+    private static void requirePercentageInRange(BigDecimal percentage) {
+        if (percentage != null
+                && (percentage.signum() < 0 || percentage.compareTo(BigDecimal.valueOf(100)) > 0)) {
+            throw new InvalidInputException("budgets.percent-range");
+        }
     }
 
     /** Un període que acaba abans de començar no cobreix cap dia i no comptava enlloc. */
@@ -242,10 +253,7 @@ public class BudgetService {
             if (change.amount() != null && change.amount().signum() < 0) {
                 throw new InvalidInputException("budgets.negative-plan");
             }
-            if (change.percentage() != null
-                    && (change.percentage().signum() < 0 || change.percentage().compareTo(BigDecimal.valueOf(100)) > 0)) {
-                throw new InvalidInputException("budgets.percent-range");
-            }
+            requirePercentageInRange(change.percentage());
         }
 
         Map<String, Object> copy = copyFromPreviousMonth(target.getYear(), target.getMonthValue());

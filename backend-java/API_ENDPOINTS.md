@@ -13,6 +13,8 @@
 - `GET /categories/{id}` - Obtiene una categoría
 - `POST /categories` - Crea una categoría
 - `PUT /categories/{id}` - Actualiza (parcial: un campo ausente no borra)
+  - En las dos, **409** si el grupo que la recibe tiene movimientos o recurrentes;
+    con `?moure_moviments=true` los pasa a la subcategoría
 - `DELETE /categories/{id}` - Elimina. **409** si tiene movimientos, recurrentes o subcategorías
 - `GET /companies` - Lista todas las empresas
 
@@ -202,7 +204,9 @@ de variables: se reparten el mismo bote.
   }
   ```
 - `PUT /recurring/{id}` - Actualiza una transacción recurrente
-- `DELETE /recurring/{id}` - Elimina una transacción recurrente
+  - Si ya contaba en meses anteriores, estos no cambian: devuelve una versión
+    nueva, con otro `id`, vigente desde este mes
+- `DELETE /recurring/{id}` - La cierra; si es de este mes, la elimina
   - `account: {"id": -1}` quita la cuenta; si no se envía, se conserva
 - `POST /recurring/process` - Crea los movimientos vencidos, todos los periodos de
   una vez, y mueve el saldo. Solo de los recurrentes con cuenta
@@ -305,7 +309,11 @@ llega con `retornat`, `descomptat`, `pendent`, `endarrerit`, `proper_pagament`,
   }
   ```
 - `PUT /debts/{id}` - Actualización parcial
-- `DELETE /debts/{id}` - Borra la deuda; los movimientos se quedan, sin vínculo
+- `DELETE /debts/{id}` - Borra la deuda; los movimientos se quedan, sin vínculo.
+  Con `?tornar_a_comptar=true` vuelven a contar en el presupuesto
+- `GET /gastos/{id}/deutes-oberts` - Las deudas que abrió un pago compartido
+- `DELETE /gastos/{id}?desfer_deutes=true` y `PUT /gastos/{id}/parts?desfer_deutes=true` -
+  Las quitan también
 - `POST /debts/{id}/rebuts-eliminats` - Quita un recibo del calendario
   ```json
   {"data": "2026-09-08", "descomptar": false}

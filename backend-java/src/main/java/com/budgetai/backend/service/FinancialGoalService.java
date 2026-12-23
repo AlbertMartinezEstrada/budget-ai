@@ -91,6 +91,7 @@ public class FinancialGoalService {
         if (goal.getName() == null || goal.getName().isBlank()) {
             throw new InvalidInputException("common.name-missing");
         }
+        InputLimits.requireNameFits(goal.getName(), InputLimits.NAME);
         if (goal.getTargetAmount() == null || goal.getTargetAmount().signum() <= 0) {
             throw new InvalidInputException("goals.target-positive");
         }
