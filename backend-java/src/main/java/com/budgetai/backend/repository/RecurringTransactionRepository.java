@@ -14,6 +14,13 @@ public interface RecurringTransactionRepository extends JpaRepository<RecurringT
 
     List<RecurringTransaction> findByActiveTrue();
 
+    // Escrites i no derivades del nom, com a TransactionRepository.
+    @Query("SELECT count(recurring) FROM RecurringTransaction recurring WHERE recurring.account.id = :accountId")
+    long countByAccount(@Param("accountId") Long accountId);
+
+    @Query("SELECT count(recurring) FROM RecurringTransaction recurring WHERE recurring.category.id = :categoryId")
+    long countByCategory(@Param("categoryId") Long categoryId);
+
     // Una versió tancada no genera càrrecs de després del seu tancament: ja
     // els genera la versió que la substitueix.
     @Query("SELECT recurring FROM RecurringTransaction recurring WHERE recurring.active = true AND recurring.nextDate <= :date " +

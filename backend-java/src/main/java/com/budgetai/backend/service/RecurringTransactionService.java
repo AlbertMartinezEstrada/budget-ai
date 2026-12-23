@@ -1,5 +1,6 @@
 package com.budgetai.backend.service;
 
+import com.budgetai.backend.model.Account;
 import com.budgetai.backend.model.Category;
 import com.budgetai.backend.model.RecurringTransaction;
 import com.budgetai.backend.model.Transaction;
@@ -11,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -63,6 +65,7 @@ public class RecurringTransactionService {
         if (recurring.getCategory() != null) {
             recurring.setCategory(storedCategory(recurring.getCategory()));
         }
+        recurring.setAccount(storedAccount(recurring.getAccount()));
         requireValid(recurring);
         return recurringTransactionRepository.save(recurring);
     }
@@ -88,7 +91,9 @@ public class RecurringTransactionService {
                     if (updatedRecurring.getType() != null) recurring.setType(updatedRecurring.getType());
                     if (updatedRecurring.getFrequency() != null) recurring.setFrequency(updatedRecurring.getFrequency());
                     if (updatedRecurring.getNextDate() != null) recurring.setNextDate(updatedRecurring.getNextDate());
-                    if (updatedRecurring.getAccount() != null) recurring.setAccount(updatedRecurring.getAccount());
+                    if (updatedRecurring.getAccount() != null) {
+                        recurring.setAccount(storedAccount(updatedRecurring.getAccount()));
+                    }
                     if (updatedRecurring.getActive() != null) recurring.setActive(updatedRecurring.getActive());
                     if (updatedRecurring.getDescription() != null) recurring.setDescription(updatedRecurring.getDescription());
                     requireValid(recurring);
@@ -104,6 +109,13 @@ public class RecurringTransactionService {
         }
         return categoryRepository.findById(requested.getId())
                 .orElseThrow(() -> new NotFoundException("not-found.category", requested.getId()));
+    }
+
+    /** El compte de debò, o cap: un id negatiu vol dir "treu-me'l", com als traspassos. */
+    private Account storedAccount(Account requested) {
+        if (requested == null || requested.getId() == null || requested.getId() < 0) return null;
+        return accountService.getAccountById(requested.getId())
+                .orElseThrow(() -> new NotFoundException("not-found.account", requested.getId()));
     }
 
     /**
@@ -141,38 +153,64 @@ public class RecurringTransactionService {
         recurringTransactionRepository.deleteById(id);
     }
 
+    /**
+     * @param created        els moviments creats
+     * @param withoutAccount els recurrents vençuts que s'han deixat perquè no
+     *                       tenen compte
+     */
+    public record ProcessResult(int created, List<String> withoutAccount) {}
+
+    /**
+     * Crea els moviments dels recurrents vençuts, tots els períodes de cop.
+     *
+     * Només els que tenen compte. Sense compte, el moviment comptava com a
+     * despesa i no sortia de cap saldo: el pressupost i el banc deixaven de
+     * quadrar sense que res ho digués. Un recurrent sense compte serveix de
+     * previsió, i el càrrec de debò el posa l'extracte.
+     *
+     * Abans cada crida només creava el període més antic: amb tres mesos
+     * vençuts en faltaven dos, i res no ho avisava.
+     */
     @Transactional
-    public void processDueRecurringTransactions() {
+    public ProcessResult processDueRecurringTransactions() {
         LocalDate today = LocalDate.now();
-        List<RecurringTransaction> dueTransactions = recurringTransactionRepository.findDueRecurringTransactions(today);
+        int created = 0;
+        List<String> withoutAccount = new ArrayList<>();
 
-        for (RecurringTransaction recurring : dueTransactions) {
-            // Crear la transacción real
-            Transaction transaction = new Transaction();
-            transaction.setDate(recurring.getNextDate());
-            transaction.setCategory(recurring.getCategory());
-            transaction.setCompany(recurring.getCompany());
-            transaction.setAmount(recurring.getAmount());
-            transaction.setType(recurring.getType());
-            transaction.setShortDescription(recurring.getName() + " (recurrente)");
-            transaction.setAccount(recurring.getAccount());
-
-            transactionRepository.save(transaction);
-
-            // Actualizar saldo de la cuenta
-            if (recurring.getAccount() != null) {
-                if ("EXPENSE".equals(recurring.getType())) {
-                    accountService.updateAccountBalance(recurring.getAccount().getId(), recurring.getAmount(), "SUBTRACT");
-                } else if ("INCOME".equals(recurring.getType())) {
-                    accountService.updateAccountBalance(recurring.getAccount().getId(), recurring.getAmount(), "ADD");
-                }
+        for (RecurringTransaction recurring : recurringTransactionRepository.findDueRecurringTransactions(today)) {
+            if (recurring.getAccount() == null) {
+                withoutAccount.add(recurring.getName());
+                continue;
             }
-
-            // Actualizar la próxima fecha según la frecuencia
-            LocalDate nextDate = calculateNextDate(recurring.getNextDate(), recurring.getFrequency());
-            recurring.setNextDate(nextDate);
+            while (isDue(recurring, today)) {
+                createCharge(recurring);
+                recurring.setNextDate(calculateNextDate(recurring.getNextDate(), recurring.getFrequency()));
+                created++;
+            }
             recurringTransactionRepository.save(recurring);
         }
+        return new ProcessResult(created, withoutAccount);
+    }
+
+    /** Una versió tancada no genera càrrecs de després del seu tancament. */
+    private static boolean isDue(RecurringTransaction recurring, LocalDate today) {
+        LocalDate next = recurring.getNextDate();
+        return !next.isAfter(today) && (recurring.getValidUntil() == null || !next.isAfter(recurring.getValidUntil()));
+    }
+
+    private void createCharge(RecurringTransaction recurring) {
+        Transaction transaction = new Transaction();
+        transaction.setDate(recurring.getNextDate());
+        transaction.setCategory(recurring.getCategory());
+        transaction.setCompany(recurring.getCompany());
+        transaction.setAmount(recurring.getAmount());
+        transaction.setType(recurring.getType());
+        transaction.setShortDescription(recurring.getName() + " (recurrente)");
+        transaction.setAccount(recurring.getAccount());
+        transactionRepository.save(transaction);
+
+        accountService.updateAccountBalance(recurring.getAccount().getId(), recurring.getAmount(),
+                "INCOME".equals(recurring.getType()) ? "ADD" : "SUBTRACT");
     }
 
     private LocalDate calculateNextDate(LocalDate currentDate, String frequency) {

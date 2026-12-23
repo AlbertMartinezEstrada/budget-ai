@@ -75,6 +75,7 @@ public class BudgetService {
 
     @Transactional
     public Budget createBudget(Budget budget) {
+        requireOrderedPeriod(budget);
         requireNotRepeated(budget);
         return budgetRepository.save(budget);
     }
@@ -98,10 +99,19 @@ public class BudgetService {
                     if (updatedBudget.getPeriodStart() != null) budget.setPeriodStart(updatedBudget.getPeriodStart());
                     if (updatedBudget.getPeriodEnd() != null) budget.setPeriodEnd(updatedBudget.getPeriodEnd());
                     if (updatedBudget.getActive() != null) budget.setActive(updatedBudget.getActive());
+                    requireOrderedPeriod(budget);
                     if (moved) requireNotRepeated(budget);
                     return budgetRepository.save(budget);
                 })
                 .orElseThrow(() -> new NotFoundException("not-found.budget", id));
+    }
+
+    /** Un període que acaba abans de començar no cobreix cap dia i no comptava enlloc. */
+    private static void requireOrderedPeriod(Budget budget) {
+        if (budget.getPeriodStart() != null && budget.getPeriodEnd() != null
+                && budget.getPeriodEnd().isBefore(budget.getPeriodStart())) {
+            throw new InvalidInputException("budgets.period-reversed");
+        }
     }
 
     private static boolean isMoved(Budget stored, Budget changes) {
