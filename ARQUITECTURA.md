@@ -198,6 +198,13 @@ reintentar, y sin ella se duplicaban movimientos y se volvía a restar del saldo
 La columna además tiene una restricción de unicidad en la base de datos, como
 última barrera.
 
+Si el extracto no trae saldo, dos viajes de metro del mismo día son dos líneas
+idénticas y daban el mismo hash: se guardaba uno y el otro «ya existía». La
+segunda y las siguientes llevan su número (`repeticio_fitxer`), que entra en el
+hash y va y vuelve de la pantalla de revisión, porque al confirmar se recalcula.
+La primera no lo lleva, así que lo ya importado conserva su hash. Con el mismo
+saldo sí son la misma línea repetida, y se descarta.
+
 ### Qué puede decidir la IA, y qué no
 
 Gemini recibe la lista de movimientos (con `ChatClient`, de Spring AI) y devuelve
@@ -569,7 +576,8 @@ una línea con el mismo importe, el sentido contrario y una fecha a ±3 días de
 un traspaso guardado hacia esa cuenta sale **desmarcada**, con el aviso «ya
 guardado como traspaso». Cada traspaso reconoce como mucho una línea: dos
 traspasos iguales el mismo día son dos. Da igual qué extracto se importe
-primero: el que llega antes crea el traspaso, y el otro lo reconoce.
+primero: el que llega antes crea el traspaso, y el otro lo reconoce. Las
+transferencias de la tabla `transfers` se reconocen igual, en los dos extractos.
 
 **Lo apuntado a mano también se reconoce.** Un gasto escrito a mano no tiene hash,
 así que el extracto lo volvía a traer entero. Ahora la línea que coincide con un

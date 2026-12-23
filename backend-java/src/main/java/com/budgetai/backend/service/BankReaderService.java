@@ -176,6 +176,7 @@ public class BankReaderService {
                             "format", formatName, "reason", Messages.reasonOf(exception)), exception);
                 }
             }
+            transactionHasher.numberRepeatedLines(transactions);
             return transactions;
         } catch (CSVException exception) {
             throw unreadable(exception, delimiter);

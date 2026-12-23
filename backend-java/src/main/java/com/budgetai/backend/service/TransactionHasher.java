@@ -8,6 +8,9 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Base64;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 /**
  * Identitat d'un moviment importat, per no desar-lo dues vegades.
@@ -29,9 +32,10 @@ import java.util.Base64;
  * entrés, corregir-lo canviaria la identitat del moviment i tornar a importar
  * el mateix fitxer el duplicaria.
  *
- * Amb el mateix concepte, el mateix dia i el mateix import, un càrrec i el seu
- * abonament col·lideixen si l'extracte no porta saldo. És prou rar i el que en
- * surt és que un dels dos es descarti avisant, no una dada incorrecta.
+ * Dos viatges de metro el mateix dia són dues línies idèntiques si l'extracte no
+ * porta saldo. La segona i les següents hi afegeixen quina són
+ * (numberRepeatedLines); la primera no, perquè el que ja s'havia importat
+ * continuï tenint el mateix hash.
  */
 @Service
 public class TransactionHasher {
@@ -43,7 +47,25 @@ public class TransactionHasher {
                 amount(transaction.getAmount()),
                 amount(transaction.getBalance()));
 
-        return sha256(raw);
+        Integer occurrence = transaction.getFileOccurrence();
+        return sha256(occurrence != null && occurrence > 1 ? raw + "|" + occurrence : raw);
+    }
+
+    /**
+     * Numera les línies idèntiques d'un fitxer i en refà el hash.
+     *
+     * Amb saldo no cal: dues línies iguals també en el saldo són la mateixa,
+     * repetida perquè algú ha enganxat dos extractes.
+     */
+    public void numberRepeatedLines(List<Transaction> fileLines) {
+        Map<String, Integer> timesSeen = new HashMap<>();
+        for (Transaction line : fileLines) {
+            if (line.getBalance() != null) continue;
+            int occurrence = timesSeen.merge(hash(line), 1, Integer::sum);
+            if (occurrence == 1) continue;
+            line.setFileOccurrence(occurrence);
+            line.setVerificationHash(hash(line));
+        }
     }
 
     private String text(Object value) {

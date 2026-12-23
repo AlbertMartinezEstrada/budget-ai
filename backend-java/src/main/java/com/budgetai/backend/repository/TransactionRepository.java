@@ -17,9 +17,10 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long>,
 
     List<Transaction> findAllByOrderByDateDesc();
 
-    // Per comprovar duplicats per hash
-    Optional<Transaction> findByVerificationHash(String hash);
-
+    /**
+     * Per comprovar duplicats. Pot tornar més d'una fila per hash: la mateixa
+     * línia pot estar desada en dos comptes.
+     */
     List<Transaction> findByVerificationHashIn(Collection<String> hashes);
 
     long countByAccountId(Long accountId);

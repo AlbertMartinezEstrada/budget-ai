@@ -327,7 +327,9 @@ descuentan `spentIn` e `incomeIn`.
 
 La identidad de un movimiento importado es **hash + cuenta**, no solo el hash: un
 traspaso deja el mismo importe el mismo día en dos extractos y la segunda pata se
-descartaba como duplicada.
+descartaba como duplicada. De dos líneas idénticas del mismo fichero, la segunda
+lleva su número en el hash (`repeticio_fitxer`): no lo pierdas entre la revisión y
+la confirmación.
 
 Lo que el hash no ve lo propone `RepeatedTransactionService`: un gasto apuntado a
 mano (o generado por un recurrente) que luego llega en el extracto (misma cuenta,

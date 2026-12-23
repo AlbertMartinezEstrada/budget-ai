@@ -146,14 +146,19 @@ public class TransactionController {
             // mateix dia als extractes dels dos comptes. Mirant només el hash,
             // la segona pota es filtrava aquí i l'usuari no arribava ni a
             // veure-la a la pantalla de revisió.
+            Account importAccount = accountId != null
+                    ? accountRepository.findById(accountId).orElse(null)
+                    : defaultAccount();
+            Long importAccountId = importAccount != null ? importAccount.getId() : null;
+            Set<String> hashesInFile = initialTransactions.stream()
+                    .map(Transaction::getVerificationHash).collect(Collectors.toSet());
+            Set<String> alreadyInAccount = transactionRepository.findByVerificationHashIn(hashesInFile).stream()
+                    .filter(stored -> Objects.equals(importAccountId,
+                            stored.getAccount() != null ? stored.getAccount().getId() : null))
+                    .map(Transaction::getVerificationHash)
+                    .collect(Collectors.toSet());
             List<Transaction> newTransactions = initialTransactions.stream()
-                    .filter(transaction -> transactionRepository.findByVerificationHash(transaction.getVerificationHash())
-                            .map(existing -> {
-                                Long existingAccount = existing.getAccount() != null
-                                        ? existing.getAccount().getId() : null;
-                                return !Objects.equals(existingAccount, accountId);
-                            })
-                            .orElse(true))
+                    .filter(transaction -> !alreadyInAccount.contains(transaction.getVerificationHash()))
                     .collect(Collectors.toList());
 
             if (newTransactions.isEmpty()) {
@@ -174,15 +179,11 @@ public class TransactionController {
 
             // 5. Els traspassos: els que ha marcat una regla, i les línies que
             //    són l'altra pota d'un traspàs ja desat des de l'altre compte.
-            Account importAccount = accountId != null
-                    ? accountRepository.findById(accountId).orElse(null)
-                    : defaultAccount();
             internalTransfers.prepareForReview(classifiedTransactions, importAccount);
 
             // 6. El que s'assembla a un moviment que el compte ja té: el que
             //    s'havia apuntat a mà, o el mateix extracte en un altre format.
-            repeatedTransactions.prepareForReview(classifiedTransactions, importAccount,
-                    initialTransactions.stream().map(Transaction::getVerificationHash).collect(Collectors.toSet()));
+            repeatedTransactions.prepareForReview(classifiedTransactions, importAccount, hashesInFile);
 
             return ResponseEntity.ok(Map.of(
                     "status", "review",
@@ -736,8 +737,8 @@ public class TransactionController {
                             .map(TransactionController::identityOf)
                             .collect(Collectors.toSet());
 
-            // Un lot pot portar dues vegades la mateixa fila si el fitxer la
-            // duplica; sense el segon filtre passarien totes dues i la columna
+            // Un lot pot portar dues vegades la mateixa fila, amb el saldo i
+            // tot, si algú ha enganxat dos extractes; sense el segon filtre passarien totes dues i la columna
             // única rebentaria la transacció sencera.
             Set<String> seen = new HashSet<>();
             List<Transaction> toPersist = confirmedTransactions.stream()

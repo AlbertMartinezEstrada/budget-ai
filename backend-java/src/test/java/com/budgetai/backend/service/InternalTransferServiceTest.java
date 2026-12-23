@@ -7,6 +7,7 @@ import com.budgetai.backend.model.TransactionPart;
 import com.budgetai.backend.repository.AccountRepository;
 import com.budgetai.backend.repository.TransactionPartRepository;
 import com.budgetai.backend.repository.TransactionRepository;
+import com.budgetai.backend.repository.TransferRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -37,6 +38,7 @@ class InternalTransferServiceTest {
     @Mock private AccountRepository accountRepository;
     @Mock private TransactionRepository transactionRepository;
     @Mock private TransactionPartRepository partRepository;
+    @Mock private TransferRepository transferRepository;
     @Mock private AccountService accountService;
     @InjectMocks private InternalTransferService service;
 
