@@ -75,6 +75,7 @@ public class BudgetService {
 
     @Transactional
     public Budget createBudget(Budget budget) {
+        requireNotRepeated(budget);
         return budgetRepository.save(budget);
     }
 
@@ -83,6 +84,9 @@ public class BudgetService {
         return budgetRepository.findById(id)
                 // Actualització parcial: un camp absent no ha de esborrar el valor desat.
                 .map(budget -> {
+                    // Només es comprova si canvia de lloc: qui ja tingui dues
+                    // assignacions repetides ha de poder corregir-ne l'import.
+                    boolean moved = isMoved(budget, updatedBudget);
                     if (updatedBudget.getCategory() != null) budget.setCategory(updatedBudget.getCategory());
                     if (updatedBudget.getLimitAmount() != null) budget.setLimitAmount(updatedBudget.getLimitAmount());
                     // Un percentatge negatiu vol dir "treu-me'l": és el conveni per
@@ -94,9 +98,44 @@ public class BudgetService {
                     if (updatedBudget.getPeriodStart() != null) budget.setPeriodStart(updatedBudget.getPeriodStart());
                     if (updatedBudget.getPeriodEnd() != null) budget.setPeriodEnd(updatedBudget.getPeriodEnd());
                     if (updatedBudget.getActive() != null) budget.setActive(updatedBudget.getActive());
+                    if (moved) requireNotRepeated(budget);
                     return budgetRepository.save(budget);
                 })
                 .orElseThrow(() -> new NotFoundException("not-found.budget", id));
+    }
+
+    private static boolean isMoved(Budget stored, Budget changes) {
+        boolean otherCategory = changes.getCategory() != null && (stored.getCategory() == null
+                || !Objects.equals(stored.getCategory().getId(), changes.getCategory().getId()));
+        return otherCategory
+                || (changes.getPeriodStart() != null && !changes.getPeriodStart().equals(stored.getPeriodStart()))
+                || (changes.getPeriodEnd() != null && !changes.getPeriodEnd().equals(stored.getPeriodEnd()))
+                || (Boolean.TRUE.equals(changes.getActive()) && !Boolean.TRUE.equals(stored.getActive()));
+    }
+
+    /**
+     * Una categoria no pot tenir dues assignacions per als mateixos mesos.
+     *
+     * Els imports que solapen un mes se sumen a propòsit (un d'anual i un de
+     * mensual), però repetir el mateix període era sempre un descuit: 250 € i
+     * després 260 € donaven 510 €, i la pantalla només en deixava editar un.
+     *
+     * Es comparen els mesos i no els dies perquè acabar el 30 o el 31 no en fa
+     * una altra assignació. Dues meitats d'un mes que no es toquen sí que hi caben.
+     */
+    private void requireNotRepeated(Budget budget) {
+        if (budget.getCategory() == null || budget.getPeriodStart() == null || budget.getPeriodEnd() == null) return;
+        if (Boolean.FALSE.equals(budget.getActive())) return;
+
+        activeBudgetsOverlapping(budget.getPeriodStart(), budget.getPeriodEnd()).stream()
+                .filter(stored -> !stored.getId().equals(budget.getId()))
+                .filter(stored -> stored.getCategory().getId().equals(budget.getCategory().getId()))
+                .filter(stored -> YearMonth.from(stored.getPeriodStart()).equals(YearMonth.from(budget.getPeriodStart()))
+                        && YearMonth.from(stored.getPeriodEnd()).equals(YearMonth.from(budget.getPeriodEnd())))
+                .findFirst()
+                .ifPresent(stored -> {
+                    throw new InvalidInputException("budgets.repeated", "category", stored.getCategory().getName());
+                });
     }
 
     @Transactional

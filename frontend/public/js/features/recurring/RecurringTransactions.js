@@ -3,6 +3,7 @@ import {
     categoryOptions, leafCategories, sectionOfCategory, EXPENSE_SECTIONS, INCOME_SECTIONS
 } from '../../categoryOptions.js';
 import { t, formatDate } from '../../i18n.js';
+import { submitOnce } from '../../submitOnce.js';
 
 /** El nom de cada freqüència; el codi és el que desa el backend. */
 const FREQUENCY_LABELS = {
@@ -85,7 +86,7 @@ export async function initRecurring(container) {
 
     document.getElementById('add-recurring-btn').addEventListener('click', () => openModal());
     document.getElementById('cancel-btn').addEventListener('click', () => closeModal());
-    document.getElementById('recurring-form').addEventListener('submit', handleSubmit);
+    document.getElementById('recurring-form').addEventListener('submit', submitOnce(handleSubmit));
     document.getElementById('recurring-type').addEventListener('change', (event) => {
         fillCategorySelect(event.target.value, document.getElementById('recurring-category').value);
     });

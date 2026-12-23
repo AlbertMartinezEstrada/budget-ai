@@ -3,6 +3,7 @@ import {
 } from '../../api.js';
 import { categoryOptions, sectionLabel } from '../../categoryOptions.js';
 import { t } from '../../i18n.js';
+import { submitOnce } from '../../submitOnce.js';
 
 // Tailwind no pot generar classes construïdes en temps d'execució.
 const BADGE_CLASSES = {
@@ -76,7 +77,7 @@ export async function initCategories(container) {
 
     document.getElementById('add-category-btn').addEventListener('click', () => openModal());
     document.getElementById('category-cancel-btn').addEventListener('click', closeModal);
-    document.getElementById('category-form').addEventListener('submit', handleSubmit);
+    document.getElementById('category-form').addEventListener('submit', submitOnce(handleSubmit));
     document.getElementById('categories-list').addEventListener('click', handleListClick);
     document.getElementById('category-modal').addEventListener('click', (event) => {
         if (event.target.id === 'category-modal') closeModal();

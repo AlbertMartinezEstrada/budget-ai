@@ -1,5 +1,6 @@
 import { getAccounts, createAccount, updateAccount, deleteAccount, adjustBalance, formatCurrency, escapeHtml } from '../../api.js';
 import { t } from '../../i18n.js';
+import { submitOnce } from '../../submitOnce.js';
 
 /** El nom de cada tipus de compte; el codi és el que desa el backend. */
 const ACCOUNT_TYPE_LABELS = {
@@ -84,9 +85,9 @@ export async function initAccounts(container) {
 
     document.getElementById('add-account-btn').addEventListener('click', () => openModal());
     document.getElementById('cancel-btn').addEventListener('click', () => closeModal());
-    document.getElementById('account-form').addEventListener('submit', handleSubmit);
+    document.getElementById('account-form').addEventListener('submit', submitOnce(handleSubmit));
     document.getElementById('cancel-adjust-btn').addEventListener('click', () => closeAdjustModal());
-    document.getElementById('adjust-form').addEventListener('submit', handleAdjustSubmit);
+    document.getElementById('adjust-form').addEventListener('submit', submitOnce(handleAdjustSubmit));
     document.getElementById('accounts-list').addEventListener('click', handleListClick);
 
     // Tancar els modals fent clic al fons.

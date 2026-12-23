@@ -505,6 +505,16 @@ arriba tard només pugui anar a un deute que em deuen, no saldat i on el que vai
 avançar no compta: d'un préstec que compta, el cobrament també ha de comptar, i
 aquest Bizum s'excloria.
 
+### `frontend/test/submitOnce.test.js`
+
+Que un doble clic a Desar desi una sola vegada, que després es pugui tornar a
+desar i que, si falla, el botó no es quedi bloquejat. Abans dos clics creaven
+dues transferències i movien els diners dues vegades.
+
+### `frontend/test/budgetYears.test.js`
+
+Que a Pressupost es pugui obrir l'any que ve: al desembre es prepara el gener.
+
 ### `frontend/test/devices.test.js`
 
 De quin navegador i sistema és cada sessió de Configuració, amb User-Agents de
@@ -687,6 +697,8 @@ nova.
   li tregui el compte; i que un recurrent en un bloc, sense categoria o de
   l'altre sentit es rebutgi dient per què. Abans cap d'aquests casos donava
   error: el recurrent simplement no sortia al pressupost.
+  També que assignar dos cops la mateixa categoria i els mateixos mesos es
+  rebutgi en lloc de sumar-se, i que un període més llarg o un altre mes no.
 - `InternalTransfersIntegrationTest`: traspassos entre comptes propis, per HTTP
   com els fa la pantalla. Que el traspàs a Revolut no compti i el que s'hi paga
   sí, a la seva categoria; que el de Trade Republic compti a Estalvis i el
@@ -750,6 +762,9 @@ d'abans (que es fa tardar expressament) respongui després.
 Apunta un regal a mà i puja un extracte on surt: la revisió l'ha de portar
 desmarcat i dir a quin moviment s'assembla; importat igualment, Transaccions ha
 d'avisar que hi és dues vegades i deixar d'avisar en esborrar-ne un.
+Fa doble clic a Desar a transferències, comptes, metes, recurrents i pressupost,
+i només s'ha d'enviar una petició (la resposta es falseja: no es desa res).
+Obre també el pressupost de l'any que ve.
 I a mida de mòbil (390 × 667) obre i tanca el menú plegat i torna a passar per
 totes les vistes i formularis. Falla amb:
 

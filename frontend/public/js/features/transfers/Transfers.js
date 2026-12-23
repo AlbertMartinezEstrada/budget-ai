@@ -1,5 +1,6 @@
 import { getTransfers, createTransfer, deleteTransfer, getAccounts, formatCurrency, escapeHtml } from '../../api.js';
 import { t, formatDate } from '../../i18n.js';
+import { submitOnce } from '../../submitOnce.js';
 
 export async function initTransfers(container) {
     container.innerHTML = `
@@ -54,7 +55,7 @@ export async function initTransfers(container) {
 
     document.getElementById('add-transfer-btn').addEventListener('click', () => openModal());
     document.getElementById('cancel-btn').addEventListener('click', () => closeModal());
-    document.getElementById('transfer-form').addEventListener('submit', handleSubmit);
+    document.getElementById('transfer-form').addEventListener('submit', submitOnce(handleSubmit));
     document.getElementById('transfers-list').addEventListener('click', handleListClick);
 }
 

@@ -612,6 +612,65 @@ async function checkMonthTotals() {
     if (spent !== '24679') fail(`al resum del febrer, el total gastat surt «${spent}» i havia de ser 246,79 €`);
 }
 
+/**
+ * Un doble clic a Desar envia una sola petició. Dues creaven dues
+ * transferències i movien els diners dues vegades. La resposta es falseja i
+ * triga una mica: així no es desa res i el segon clic sempre arriba a mig desar.
+ */
+async function checkDoubleClickSavesOnce() {
+    const forms = [
+        { view: 'transfers', name: 'transfer', path: '/transfers', fields: { amount: '10' }, needsTwoAccounts: true },
+        { view: 'accounts', name: 'account', path: '/accounts', fields: { name: 'Prova', balance: '10' } },
+        { view: 'goals', name: 'goal', path: '/goals', fields: { name: 'Prova', target: '10' } },
+        { view: 'recurring', name: 'recurring', path: '/recurring', fields: { name: 'Prova', amount: '10', 'next-date': '2026-03-05' } },
+        { view: 'budgets', name: 'budget', path: '/budgets', fields: { limit: '10' } }
+    ];
+    for (const { view, name, path: apiPath, fields, needsTwoAccounts } of forms) {
+        currentStep = `doble clic · ${view}`;
+        await openView(view, 'light');
+        let sent = 0;
+        await page.route(url => url.pathname.endsWith(apiPath), async (route) => {
+            if (route.request().method() !== 'POST') return route.continue();
+            sent++;
+            await new Promise(resolve => setTimeout(resolve, 400));
+            return route.fulfill({
+                json: {},
+                headers: { 'Access-Control-Allow-Origin': FRONTEND_URL, 'Access-Control-Allow-Credentials': 'true' }
+            });
+        });
+        await page.click(`#add-${name}-btn`);
+        await page.waitForSelector(`#${name}-modal:not(.hidden)`);
+        for (const [field, value] of Object.entries(fields)) await page.fill(`#${name}-${field}`, value);
+        // La categoria és obligatòria i surt sense triar.
+        if (name === 'recurring') await page.selectOption('#recurring-category', { index: 1 });
+        if (needsTwoAccounts) {
+            // Amb un sol compte de prova no es pot triar res: s'hi posen dos.
+            await page.evaluate(() => {
+                for (const [selectId, value] of [['transfer-source', '1'], ['transfer-destination', '2']]) {
+                    document.getElementById(selectId).innerHTML = `<option value="${value}">Prova</option>`;
+                }
+            });
+        }
+        await page.dblclick(`#${name}-form button[type="submit"]`);
+        await page.waitForSelector(`#${name}-modal`, { state: 'hidden' });
+        await waitForQuietNetwork();
+        if (sent !== 1) fail(`un doble clic a Desar ha enviat ${sent} peticions`);
+        await page.unrouteAll({ behavior: 'wait' });
+    }
+}
+
+/** Al desembre es prepara el gener: l'any que ve s'ha de poder obrir. */
+async function checkNextYearBudget() {
+    currentStep = 'pressupost · any que ve';
+    await openView('budgets', 'light');
+    const nextYear = String(new Date().getFullYear() + 1);
+    await Promise.all([
+        page.waitForResponse(response => response.url().includes('/budgets/monthly-summary') && response.url().includes(`year=${nextYear}`)),
+        page.selectOption('#budget-year', nextYear)
+    ]);
+    await waitForQuietNetwork();
+}
+
 currentStep = 'importar';
 await createInstalmentDebt();
 // En una base de dades nova surt la revisió; si la prova ja s'ha fet abans, avisa que hi és.
@@ -646,6 +705,8 @@ if (firstImport) {
     await checkMonthTotals();
     await checkPossibleRepeats();
 }
+await checkDoubleClickSavesOnce();
+await checkNextYearBudget();
 
 /** Categories proposades: es pot treure i canviar cada una, i només s'envien les marcades. */
 async function checkProposals() {
