@@ -10,6 +10,7 @@ import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 
 @Repository
 public interface RecurringTransactionRepository extends JpaRepository<RecurringTransaction, Long> {
@@ -32,6 +33,12 @@ public interface RecurringTransactionRepository extends JpaRepository<RecurringT
 
     @Query("SELECT count(recurring) FROM RecurringTransaction recurring WHERE recurring.category.id = :categoryId")
     long countByCategory(@Param("categoryId") Long categoryId);
+
+    /** Els d'un sentit que encara es veuen a la llista: una versió tancada no es pot canviar de categoria. */
+    @Query("SELECT count(recurring) FROM RecurringTransaction recurring"
+            + " WHERE recurring.category.id IN :categoryIds AND recurring.type = :type"
+            + " AND (recurring.validUntil IS NULL OR recurring.nextDate <= recurring.validUntil)")
+    long countCurrentByCategoriesAndType(@Param("categoryIds") Set<Long> categoryIds, @Param("type") String type);
 
     // Una versió tancada no genera càrrecs de després del seu tancament: ja
     // els genera la versió que la substitueix.

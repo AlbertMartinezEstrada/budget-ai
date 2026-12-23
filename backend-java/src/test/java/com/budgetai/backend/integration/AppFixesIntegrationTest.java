@@ -3,6 +3,7 @@ package com.budgetai.backend.integration;
 import com.budgetai.backend.model.Account;
 import com.budgetai.backend.model.Budget;
 import com.budgetai.backend.model.Category;
+import com.budgetai.backend.model.Debt;
 import com.budgetai.backend.model.FinancialGoal;
 import com.budgetai.backend.model.ImportRule;
 import com.budgetai.backend.model.RecurringTransaction;
@@ -51,6 +52,7 @@ class AppFixesIntegrationTest extends AbstractIntegrationTest {
     @Autowired private AccountRepository accountRepository;
     @Autowired private FinancialGoalRepository goalRepository;
     @Autowired private ImportRuleRepository ruleRepository;
+    @Autowired private DebtRepository debtRepository;
 
     private Category rent;
     private Account main;
@@ -72,6 +74,7 @@ class AppFixesIntegrationTest extends AbstractIntegrationTest {
         transactionRepository.deleteAll();
         recurringRepository.deleteAll();
         budgetRepository.deleteAll();
+        debtRepository.deleteAll();
         goalRepository.deleteAll();
         accountRepository.deleteAll();
         categoryRepository.deleteAll();
@@ -395,12 +398,74 @@ class AppFixesIntegrationTest extends AbstractIntegrationTest {
         String metro = "{\"nom\":\"Pis\",\"parent_id\":" + rent.getId() + "}";
 
         send(post("/categories"), metro).andExpect(status().isConflict())
-                .andExpect(jsonPath("$.message", containsString("tiene 2 movimientos o recurrentes")));
+                .andExpect(jsonPath("$.message", containsString("tiene 2 movimientos, recurrentes o deudas")));
         assertThat(categoryRepository.findByName("Pis")).isEmpty();
 
         send(post("/categories").param("moure_moviments", "true"), metro).andExpect(status().isOk());
         assertThat(transactionRepository.findAll().getFirst().getCategory().getName()).isEqualTo("Pis");
         assertThat(recurringRepository.findById(gym.getId()).orElseThrow().getCategory().getName()).isEqualTo("Pis");
+    }
+
+    @Test
+    @DisplayName("La quota d'un deute passa a la subcategoria nova, i la seva categoria no es pot esborrar")
+    void newGroupHandsOverItsDebts() throws Exception {
+        Debt debt = new Debt();
+        debt.setName("Cotxe a terminis");
+        debt.setDirection(Debt.I_OWE);
+        debt.setAmount(new BigDecimal("1200.00"));
+        debt.setDate(LocalDate.now());
+        debt.setCategory(rent);
+        debt = debtRepository.save(debt);
+        String child = "{\"nom\":\"Pis\",\"parent_id\":" + rent.getId() + "}";
+
+        send(delete("/categories/" + rent.getId()), "").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error", containsString("1 deuda")));
+        send(post("/categories"), child).andExpect(status().isConflict());
+        send(post("/categories").param("moure_moviments", "true"), child).andExpect(status().isOk());
+
+        assertThat(debtRepository.findById(debt.getId()).orElseThrow().getCategory().getName()).isEqualTo("Pis");
+    }
+
+    @Test
+    @DisplayName("Una categoria amb despeses no pot passar a ingressos: deixarien de comptar")
+    void expensesCannotHideInsideIncome() throws Exception {
+        Category income = new Category("Ingressos");
+        income.setCostType("INCOME");
+        income = categoryRepository.save(income);
+        addExpense("Lloguer", 10).andExpect(status().isOk());
+        recurring("Lloguer pis", LocalDate.now(), null);
+
+        send(put("/categories/" + rent.getId()), "{\"parent_id\":" + income.getId() + "}").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error", containsString("tiene 2 gastos, recurrentes")));
+        send(put("/categories/" + rent.getId()), "{\"tipus_cost\":\"INCOME\"}").andExpect(status().isBadRequest());
+        assertThat(categoryRepository.findById(rent.getId()).orElseThrow().getParentId()).isNull();
+    }
+
+    @Test
+    @DisplayName("Una categoria amb un ingrés recurrent no pot sortir d'ingressos; buida, sí")
+    void recurringIncomeStaysInsideIncome() throws Exception {
+        rent.setCostType("INCOME");
+        rent = categoryRepository.save(rent);
+        RecurringTransaction salary = recurring("Nòmina", LocalDate.now(), null);
+        salary.setType("INCOME");
+        recurringRepository.save(salary);
+
+        send(put("/categories/" + rent.getId()), "{\"tipus_cost\":\"VARIABLE\"}").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error", containsString("1 ingreso recurrente")));
+
+        recurringRepository.deleteAll();
+        send(put("/categories/" + rent.getId()), "{\"tipus_cost\":\"VARIABLE\"}").andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("Un nom que només canvia en majúscules o espais és el mateix; el propi es pot retocar")
+    void namesDifferingOnlyInCaseAreTheSame() throws Exception {
+        send(post("/categories"), "{\"nom\":\"lloguer\"}").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error", containsString("«Lloguer»")));
+        send(post("/categories"), "{\"nom\":\"Llum  i   gas\"}").andExpect(status().isOk());
+        assertThat(categoryRepository.findByName("Llum i gas")).isPresent();
+
+        send(put("/categories/" + rent.getId()), "{\"nom\":\"LLOGUER\"}").andExpect(status().isOk());
     }
 
     @Test
