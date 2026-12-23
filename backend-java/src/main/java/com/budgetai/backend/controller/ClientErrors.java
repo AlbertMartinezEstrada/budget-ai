@@ -4,6 +4,7 @@ import com.budgetai.backend.i18n.Messages;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.sql.SQLException;
 import java.util.UUID;
 
 /**
@@ -23,6 +24,10 @@ import java.util.UUID;
 final class ClientErrors {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ClientErrors.class);
+
+    // Els codis d'error de PostgreSQL (SQLSTATE).
+    private static final String TEXT_TOO_LONG = "22001";
+    private static final String NUMBER_TOO_LARGE = "22003";
 
     private ClientErrors() {
     }
@@ -44,9 +49,30 @@ final class ClientErrors {
             LOGGER.warn("{}: {}{}", context, exception.getMessage(), causeOf(exception));
             return Messages.forUser(exception);
         }
+        String limit = databaseLimit(exception);
+        if (limit != null) {
+            LOGGER.warn("{}: {}{}", context, limit, causeOf(exception));
+            return limit;
+        }
         String reference = UUID.randomUUID().toString().substring(0, 8);
         LOGGER.error("{}: error inesperat [ref {}]", context, reference, exception);
         return Messages.get("errors.internal", "reference", reference);
+    }
+
+    /**
+     * Un text o un import que no cap a la seva columna: què s'ha de corregir, o
+     * null si és una altra cosa. Els noms ja es comproven abans, amb
+     * InputLimits; això és per a la resta de camps.
+     */
+    static String databaseLimit(Throwable exception) {
+        for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
+            if (cause instanceof SQLException databaseError) {
+                if (TEXT_TOO_LONG.equals(databaseError.getSQLState())) return Messages.get("errors.text-too-long");
+                if (NUMBER_TOO_LARGE.equals(databaseError.getSQLState())) return Messages.get("errors.amount-too-large");
+            }
+            if (cause.getCause() == cause) break;
+        }
+        return null;
     }
 
     /** " (causa: CSVException: Invalid character…)", o res si no en té. */

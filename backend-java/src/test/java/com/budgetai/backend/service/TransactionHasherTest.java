@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -77,5 +78,30 @@ class TransactionHasherTest {
         bare.setAmount(new BigDecimal("10.00"));
 
         assertThat(hasher.hash(bare)).isNotBlank();
+    }
+
+    @Test
+    @DisplayName("Dues línies idèntiques del mateix fitxer són dos moviments, i la primera conserva el hash de sempre")
+    void repeatedLinesAreNumbered() {
+        List<Transaction> lines = List.of(movement("METRO", "1.50"), movement("PA", "2.00"), movement("METRO", "1.50"));
+        lines.forEach(line -> line.setVerificationHash(hasher.hash(line)));
+
+        hasher.numberRepeatedLines(lines);
+
+        assertThat(lines.get(0).getVerificationHash()).isEqualTo(hasher.hash(movement("METRO", "1.50")));
+        assertThat(lines.get(2).getVerificationHash()).isNotEqualTo(lines.get(0).getVerificationHash());
+        assertThat(lines.get(1).getFileOccurrence()).isNull();
+        assertThat(lines.get(2).getFileOccurrence()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("Si també coincideix el saldo, és la mateixa línia repetida al fitxer")
+    void sameBalanceIsTheSameLine() {
+        List<Transaction> lines = List.of(movement("METRO", "1.50"), movement("METRO", "1.50"));
+        lines.forEach(line -> line.setBalance(new BigDecimal("98.50")));
+
+        hasher.numberRepeatedLines(lines);
+
+        assertThat(hasher.hash(lines.get(1))).isEqualTo(hasher.hash(lines.get(0)));
     }
 }

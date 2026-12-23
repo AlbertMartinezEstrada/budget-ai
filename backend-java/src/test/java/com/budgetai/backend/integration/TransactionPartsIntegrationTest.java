@@ -129,7 +129,7 @@ class TransactionPartsIntegrationTest extends AbstractIntegrationTest {
                 part("300.00", savingsId, false, null),
                 part("100.00", repaymentsId, false, selfLoanId),
                 part("60.00", insuranceId, false, null),
-                part("40.00", savingsId, true, null)));
+                part("40.00", savingsId, true, null)), false);
     }
 
     /** El que s'ha gastat de debò a una fulla aquell mes, segons el resum del pressupost. */
@@ -188,7 +188,7 @@ class TransactionPartsIntegrationTest extends AbstractIntegrationTest {
         // cridant el controlador directament es veu la validació que el provoca.
         assertThatThrownBy(() -> transactionController.replaceParts(transferId, List.of(
                 part("300.00", savingsId, false, null),
-                part("150.00", insuranceId, false, null))))
+                part("150.00", insuranceId, false, null)), false))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("en falten 50,00 €");
 
@@ -216,7 +216,7 @@ class TransactionPartsIntegrationTest extends AbstractIntegrationTest {
     void removingTheSplitRestoresTheTransaction() {
         splitAsInTheExample();
 
-        transactionController.replaceParts(transferId, List.of());
+        transactionController.replaceParts(transferId, List.of(), false);
 
         assertThat(partRepository.findAll()).isEmpty();
         assertThat(spentIn("Trade Republic")).isEqualByComparingTo("500.00");
@@ -228,7 +228,7 @@ class TransactionPartsIntegrationTest extends AbstractIntegrationTest {
     void deletingTheTransactionDeletesItsParts() {
         splitAsInTheExample();
 
-        transactionController.deleteTransaction(transferId);
+        transactionController.deleteTransaction(transferId, false);
 
         assertThat(partRepository.findAll()).isEmpty();
         assertThat(balance()).isEqualByComparingTo("1000.00");
@@ -298,7 +298,7 @@ class TransactionPartsIntegrationTest extends AbstractIntegrationTest {
     @Test
     @DisplayName("Un moviment dividit a la revisió s'importa amb les seves parts, i cadascuna compta on toca")
     void importingASplitTransaction() {
-        transactionController.deleteTransaction(transferId);
+        transactionController.deleteTransaction(transferId, false);
         Transaction transfer = imported("TRANSFERENCIA TRADE REPUBLIC", "500.00", TRANSFER_DATE);
         transfer.setParts(List.of(
                 part("300.00", savingsId, false, null),
@@ -320,7 +320,7 @@ class TransactionPartsIntegrationTest extends AbstractIntegrationTest {
     @Test
     @DisplayName("Si una fila dividida no quadra no s'importa res, i el missatge diu quina és")
     void importWithWrongPartsImportsNothing() {
-        transactionController.deleteTransaction(transferId);
+        transactionController.deleteTransaction(transferId, false);
         Transaction groceries = imported("CONDIS", "45.30", TRANSFER_DATE);
         Transaction transfer = imported("TRANSFERENCIA TRADE REPUBLIC", "500.00", TRANSFER_DATE.plusDays(1));
         transfer.setParts(List.of(

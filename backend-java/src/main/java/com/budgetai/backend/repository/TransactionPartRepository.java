@@ -1,7 +1,9 @@
 package com.budgetai.backend.repository;
 
+import com.budgetai.backend.model.Category;
 import com.budgetai.backend.model.TransactionPart;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -25,4 +27,8 @@ public interface TransactionPartRepository extends JpaRepository<TransactionPart
 
     @Query("SELECT COUNT(part) FROM TransactionPart part WHERE part.category.id = :categoryId")
     long countByCategory(@Param("categoryId") Long categoryId);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE TransactionPart part SET part.category = :target WHERE part.category.id = :sourceId")
+    void moveToCategory(@Param("sourceId") Long sourceId, @Param("target") Category target);
 }

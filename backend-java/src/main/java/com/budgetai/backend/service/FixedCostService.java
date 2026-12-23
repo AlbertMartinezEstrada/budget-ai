@@ -8,7 +8,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.Comparator;
 import java.util.List;
@@ -68,7 +67,7 @@ public class FixedCostService {
         fixedCost.setType("EXPENSE");
         fixedCost.setActive(true);
         fixedCost.setValidFrom(from.atDay(1));
-        fixedCost.setNextDate(request.getNextDate() != null ? request.getNextDate() : from.atDay(1));
+        fixedCost.scheduleFrom(request.getNextDate() != null ? request.getNextDate() : from.atDay(1));
         fixedCost.setAccount(request.getAccount());
         fixedCost.setCompany(request.getCompany());
         fixedCost.setDescription(request.getDescription());
@@ -88,32 +87,17 @@ public class FixedCostService {
     @Transactional
     public RecurringTransaction update(Long id, YearMonth from, RecurringTransaction request) {
         RecurringTransaction current = findFixedCost(id);
-        if (!startedBefore(current, from)) {
+        if (!current.hasCountedBefore(from)) {
             applyEditableFields(current, request);
             requireComplete(current);
             return recurringRepository.save(current);
         }
 
-        RecurringTransaction next = new RecurringTransaction();
-        next.setType(current.getType());
+        RecurringTransaction next = current.newVersionFrom(from);
         next.setActive(true);
-        next.setAccount(current.getAccount());
-        next.setCompany(current.getCompany());
-        next.setDescription(current.getDescription());
-        next.setName(current.getName());
-        next.setCategory(current.getCategory());
-        next.setAmount(current.getAmount());
-        next.setFrequency(current.getFrequency());
-        next.setValidFrom(from.atDay(1));
-        next.setValidUntil(current.getValidUntil());
-        // El calendari de càrrecs continua on era, però la versió nova només
-        // genera els que cauen dins la seva vigència; els d'abans ja són de la
-        // vella.
-        next.setNextDate(firstChargeFrom(current.getNextDate(), current.getFrequency(), from.atDay(1)));
         applyEditableFields(next, request);
         requireComplete(next);
 
-        current.setValidUntil(from.minusMonths(1).atEndOfMonth());
         recurringRepository.save(current);
         return recurringRepository.save(next);
     }
@@ -127,11 +111,11 @@ public class FixedCostService {
     @Transactional
     public void remove(Long id, YearMonth from) {
         RecurringTransaction current = findFixedCost(id);
-        if (!startedBefore(current, from)) {
+        if (!current.hasCountedBefore(from)) {
             recurringRepository.delete(current);
             return;
         }
-        current.setValidUntil(from.minusMonths(1).atEndOfMonth());
+        current.closeBefore(from);
         recurringRepository.save(current);
     }
 
@@ -153,10 +137,6 @@ public class FixedCostService {
         return recurring;
     }
 
-    private static boolean startedBefore(RecurringTransaction recurring, YearMonth month) {
-        return recurring.getValidFrom() == null || recurring.getValidFrom().isBefore(month.atDay(1));
-    }
-
     /** Nom, import, freqüència i categoria: el que es pot canviar des del menú. */
     private void applyEditableFields(RecurringTransaction target, RecurringTransaction request) {
         if (request.getName() != null && !request.getName().isBlank()) target.setName(request.getName().trim());
@@ -174,6 +154,7 @@ public class FixedCostService {
         if (fixedCost.getName() == null || fixedCost.getName().isBlank()) {
             throw new InvalidInputException("common.name-missing");
         }
+        InputLimits.requireNameFits(fixedCost.getName(), InputLimits.NAME);
         if (fixedCost.getCategory() == null) {
             throw new InvalidInputException("common.category-missing");
         }
@@ -183,22 +164,6 @@ public class FixedCostService {
         if (fixedCost.getFrequency() == null || !FREQUENCIES.contains(fixedCost.getFrequency())) {
             throw new InvalidInputException("common.frequency-unknown");
         }
-    }
-
-    /** El primer càrrec del calendari que cau a partir d'una data. */
-    private static LocalDate firstChargeFrom(LocalDate nextCharge, String frequency, LocalDate from) {
-        if (nextCharge == null) return from;
-        LocalDate charge = nextCharge;
-        while (charge.isBefore(from)) {
-            charge = switch (frequency) {
-                case "DIARIA" -> charge.plusDays(1);
-                case "SETMANAL" -> charge.plusWeeks(1);
-                case "TRIMESTRAL" -> charge.plusMonths(3);
-                case "ANUAL" -> charge.plusYears(1);
-                default -> charge.plusMonths(1);
-            };
-        }
-        return charge;
     }
 
     /** L'import que el menú ensenya com a "al mes", per no fer-ho al frontend. */

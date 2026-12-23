@@ -144,7 +144,7 @@ class TransactionSearchIntegrationTest extends AbstractIntegrationTest {
                 jdbc.queryForList("SELECT content FROM vector_store", String.class))
                 .containsExactly("Compra Pizzeria · Tren Rodalies"));
 
-        controller.deleteTransaction(edited);
+        controller.deleteTransaction(edited, false);
         awaitIndexed(0);
         assertThat(companiesFound("bitllet")).isEmpty();
     }

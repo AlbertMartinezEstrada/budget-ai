@@ -226,12 +226,13 @@ class RecurringBudgetIntegrationTest extends AbstractIntegrationTest {
                         .content(objectMapper.writeValueAsString(form)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.activa").value(true))
-                .andExpect(jsonPath("$.category.nom").value("Llum"));
+                .andExpect(jsonPath("$.category.nom").value("Llum"))
+                .andExpect(jsonPath("$.account").isNotEmpty());
 
-        RecurringTransaction stored = recurringRepository.findById(created.getId()).orElseThrow();
-        assertThat(stored.getActive()).isTrue();
-        assertThat(stored.getAccount()).isNotNull();
-        assertThat(planOf(electricity, OCTOBER)).isEqualByComparingTo("70.00");
+        // Val des d'aquest mes: els passats continuen dient el que deien.
+        YearMonth thisMonth = YearMonth.now();
+        assertThat(planOf(electricity, thisMonth)).isEqualByComparingTo("70.00");
+        assertThat(planOf(electricity, thisMonth.minusMonths(1))).isEqualByComparingTo("60.00");
     }
 
     @Test

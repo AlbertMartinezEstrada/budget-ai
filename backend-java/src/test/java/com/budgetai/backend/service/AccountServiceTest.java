@@ -2,6 +2,8 @@ package com.budgetai.backend.service;
 
 import com.budgetai.backend.model.Account;
 import com.budgetai.backend.repository.AccountRepository;
+import com.budgetai.backend.repository.ImportRuleRepository;
+import com.budgetai.backend.repository.RecurringTransactionRepository;
 import com.budgetai.backend.repository.TransactionRepository;
 import com.budgetai.backend.repository.TransferRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -28,7 +30,9 @@ class AccountServiceTest {
     @Mock private AccountRepository accountRepository;
     @Mock private TransactionRepository transactionRepository;
     @Mock private TransferRepository transferRepository;
+    @Mock private RecurringTransactionRepository recurringTransactionRepository;
 
+    @Mock private ImportRuleRepository importRuleRepository;
     @InjectMocks private AccountService service;
 
     private Account existing;

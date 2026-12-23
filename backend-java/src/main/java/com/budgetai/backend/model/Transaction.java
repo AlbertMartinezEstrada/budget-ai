@@ -186,6 +186,31 @@ public class Transaction {
     private PossibleRepeat possibleRepeat;
 
     /**
+     * En revisar un extracte, la moneda de la línia si no és la del compte. No
+     * es desa: la pantalla desmarca la línia i ho diu, perquè 3,50 USD no
+     * entrin com a 3,50 €.
+     */
+    @Transient
+    @JsonProperty(value = "moneda_extracte", access = JsonProperty.Access.READ_ONLY)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private String statementCurrency;
+
+    /**
+     * Quina de les línies idèntiques del fitxer és aquesta: 2 per al segon
+     * viatge de metro del mateix dia. Buit si no n'hi ha cap altra abans.
+     *
+     * No es desa, però viatja al navegador i torna: forma part del hash
+     * (TransactionHasher), que en confirmar es torna a calcular. Sense això,
+     * el segon viatge semblava el primer i es perdia.
+     */
+    @Transient
+    @JsonProperty("repeticio_fitxer")
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private Integer fileOccurrence;
+
+    /**
      * En revisar un extracte, si la IA no estava segura de la categoria que
      * proposa. No es desa: un cop confirmat, la categoria és la de l'usuari.
      */

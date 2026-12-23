@@ -13,7 +13,9 @@
 - `GET /categories/{id}` - Obtiene una categoría
 - `POST /categories` - Crea una categoría
 - `PUT /categories/{id}` - Actualiza (parcial: un campo ausente no borra)
-- `DELETE /categories/{id}` - Elimina. **409** si tiene movimientos o subcategorías
+  - En las dos, **409** si el grupo que la recibe tiene movimientos o recurrentes;
+    con `?moure_moviments=true` los pasa a la subcategoría
+- `DELETE /categories/{id}` - Elimina. **409** si tiene movimientos, recurrentes o subcategorías
 - `GET /companies` - Lista todas las empresas
 
 Las categorías forman un árbol. Campos JSON:
@@ -53,7 +55,8 @@ PUT /categories/12
   }
   ```
 - `PUT /accounts/{id}` - Actualiza una cuenta
-- `DELETE /accounts/{id}` - Elimina una cuenta
+- `DELETE /accounts/{id}` - Elimina una cuenta. **409** si tiene movimientos, es el
+  otro lado de un traspaso o la usa un recurrente
 - `POST /accounts/{id}/adjust-balance` - Ajusta el saldo manualmente
   ```json
   {
@@ -168,7 +171,8 @@ de variables: se reparten el mismo bote.
     "account": {"id": 2}
   }
   ```
-- `PUT /goals/{id}` - Actualiza una meta
+- `PUT /goals/{id}` - Actualiza una meta (solo lo que llega). `treure_data_objectiu:
+  true` quita la fecha, y `completat` se recalcula
 - `POST /goals/{id}/add-amount` - Añade dinero a una meta
   ```json
   {
@@ -200,8 +204,15 @@ de variables: se reparten el mismo bote.
   }
   ```
 - `PUT /recurring/{id}` - Actualiza una transacción recurrente
-- `DELETE /recurring/{id}` - Elimina una transacción recurrente
-- `POST /recurring/process` - Procesa transacciones recurrentes vencidas
+  - Si ya contaba en meses anteriores, estos no cambian: devuelve una versión
+    nueva, con otro `id`, vigente desde este mes
+- `DELETE /recurring/{id}` - La cierra; si es de este mes, la elimina
+  - `account: {"id": -1}` quita la cuenta; si no se envía, se conserva
+- `POST /recurring/process` - Crea los movimientos vencidos, todos los periodos de
+  una vez, y mueve el saldo. Solo de los recurrentes con cuenta
+  ```json
+  {"message": "…", "creats": 3, "sense_compte": ["Alquiler"]}
+  ```
 
 **Frecuencias:** `DIARIA`, `SETMANAL`, `MENSUAL`, `TRIMESTRAL`, `ANUAL`
 
@@ -212,7 +223,8 @@ de variables: se reparten el mismo bote.
 - `GET /transfers` - Lista todas las transferencias
   - Query param: `accountId` para filtrar por cuenta
 - `GET /transfers/{id}` - Obtiene una transferencia específica
-- `POST /transfers` - Crea una nueva transferencia entre cuentas
+- `POST /transfers` - Crea una nueva transferencia entre cuentas. La pantalla ya no
+  lo usa: crea un traspaso con `POST /gastos` y `compte_contrapart_id`
   ```json
   {
     "sourceAccount": {"id": 1},
@@ -297,7 +309,11 @@ llega con `retornat`, `descomptat`, `pendent`, `endarrerit`, `proper_pagament`,
   }
   ```
 - `PUT /debts/{id}` - Actualización parcial
-- `DELETE /debts/{id}` - Borra la deuda; los movimientos se quedan, sin vínculo
+- `DELETE /debts/{id}` - Borra la deuda; los movimientos se quedan, sin vínculo.
+  Con `?tornar_a_comptar=true` vuelven a contar en el presupuesto
+- `GET /gastos/{id}/deutes-oberts` - Las deudas que abrió un pago compartido
+- `DELETE /gastos/{id}?desfer_deutes=true` y `PUT /gastos/{id}/parts?desfer_deutes=true` -
+  Las quitan también
 - `POST /debts/{id}/rebuts-eliminats` - Quita un recibo del calendario
   ```json
   {"data": "2026-09-08", "descomptar": false}
@@ -580,7 +596,8 @@ de quien lo envía en `deutors`). Son solo de entrada: no se devuelven.
   idioma de `Accept-Language`). Si Gemini no contesta o rechaza la clave, **502**:
   el motivo está en el log del backend.
 - `POST /asistente` - Contesta una pregunta sobre los gastos, en el idioma de
-  `Accept-Language`. Solo consulta.
+  `Accept-Language`. Solo consulta. Además de la sesión, acepta
+  `Authorization: Bearer <ASSISTANT_TOKEN>`. Ver [LIFERAY.md](../LIFERAY.md).
   ```json
   {"pregunta": "¿Cuánto gasté en restaurantes en septiembre?"}
   ```

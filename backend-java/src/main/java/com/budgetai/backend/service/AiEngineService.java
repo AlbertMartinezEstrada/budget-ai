@@ -168,7 +168,7 @@ public class AiEngineService {
             TransactionClassification classification = classifications.get(row);
             Transaction transaction = transactions.get(row);
             transaction.setCompanyName(textOr(classification.companyName(), Transaction.UNKNOWN_COMPANY));
-            transaction.setCategoryName(textOr(classification.category(), "Altres"));
+            transaction.setCategoryName(textOr(classification.category(), Category.UNCATEGORIZED));
             transaction.setShortDescription(textOr(classification.shortDescription(), ""));
             transaction.setDoubtfulCategory(
                     classification.confidence() != null && classification.confidence() < DOUBTFUL_BELOW);

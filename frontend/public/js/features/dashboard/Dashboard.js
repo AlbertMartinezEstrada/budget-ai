@@ -56,7 +56,7 @@ export async function initDashboard(container) {
                     <a class="btn btn-sm btn-outline" href="#transactions" data-view="transactions">${t('dashboard.see-all')}</a>
                 </div>
                 <div class="table-responsive">
-                    <table class="table">
+                    <table class="table recent-table">
                         <thead>
                             <tr>
                                 <th>${t('table.date')}</th>

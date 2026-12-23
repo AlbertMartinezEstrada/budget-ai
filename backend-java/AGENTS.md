@@ -29,8 +29,8 @@ migrations/   cambios de esquema para instalaciones existentes
 ## Comandos
 
 ```bash
-./gradlew test              # 347 unitarios, rápidos, sin Docker
-./gradlew integrationTest   # 234, requieren Docker
+./gradlew test              # 355 unitarios, rápidos, sin Docker
+./gradlew integrationTest   # 271, requieren Docker
 ./gradlew check             # ambos
 ./gradlew assemble          # empaquetar sin verificar
 ```

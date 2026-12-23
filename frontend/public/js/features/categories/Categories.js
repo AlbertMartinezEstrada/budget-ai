@@ -1,5 +1,5 @@
 import {
-    getCategories, createCategory, updateCategory, deleteCategory, escapeHtml
+    getCategories, createCategory, updateCategory, deleteCategory, escapeHtml, getBudgets
 } from '../../api.js';
 import { categoryOptions, sectionLabel } from '../../categoryOptions.js';
 import { t } from '../../i18n.js';
@@ -40,7 +40,7 @@ export async function initCategories(container) {
                     <input type="hidden" id="category-id">
                     <div>
                         <label class="block text-sm font-medium mb-1" for="category-name">${t('common.name')}</label>
-                        <input type="text" id="category-name" required class="form-control">
+                        <input type="text" id="category-name" required maxlength="100" class="form-control">
                     </div>
                     <div>
                         <label class="block text-sm font-medium mb-1" for="category-parent">${t('categories.parent')}</label>
@@ -167,7 +167,7 @@ function renderRow(category, asGroupHeader) {
     return `
         <div class="flex items-center justify-between ${asGroupHeader ? '' : 'text-sm'}">
             <span class="flex items-center gap-2 flex-wrap">
-                <span class="${asGroupHeader ? 'font-semibold text-lg' : ''}">${escapeHtml(category.nom)}</span>
+                <span class="wrap-anywhere ${asGroupHeader ? 'font-semibold text-lg' : ''}">${escapeHtml(category.nom)}</span>
                 ${badge ? `<span class="text-xs px-2 py-0.5 rounded-full ${badge.cls}">${badge.text}</span>` : ''}
                 ${sectionBadge(category, group)}
                 ${group ? `<span class="text-xs text-gray-500 dark:text-slate-400">${escapeHtml(t('categories.subcategory-count', { count: childrenOf(category.id).length }))}</span>` : ''}
@@ -284,6 +284,14 @@ function closeModal() {
     modal.classList.remove('flex');
 }
 
+/** Esborrar una categoria esborra també el que té al pressupost: s'ha de dir abans. */
+async function deleteQuestion(category) {
+    const allocations = (await getBudgets()).filter(budget => budget.category?.id === category.id).length;
+    return allocations > 0
+        ? t('categories.delete-confirm-budgets', { name: category.nom, count: allocations })
+        : t('categories.delete-confirm', { name: category.nom });
+}
+
 async function handleListClick(event) {
     const button = event.target.closest('button[data-action]');
     if (!button) return;
@@ -300,8 +308,8 @@ async function handleListClick(event) {
     }
 
     if (button.dataset.action === 'delete') {
-        if (!confirm(t('categories.delete-confirm', { name: category.nom }))) return;
         try {
+            if (!confirm(await deleteQuestion(category))) return;
             await deleteCategory(id);
             await loadCategories();
         } catch (error) {
@@ -340,11 +348,19 @@ async function handleSubmit(event) {
         data.tipus_cost = document.getElementById('category-nature').value;
     }
 
+    const save = (moveTransactions) => (id
+        ? updateCategory(Number.parseInt(id, 10), data, moveTransactions)
+        : createCategory(data, moveTransactions));
+
     try {
-        if (id) {
-            await updateCategory(Number.parseInt(id, 10), data);
-        } else {
-            await createCategory(data);
+        try {
+            await save(false);
+        } catch (error) {
+            // Un 409 és una pregunta: la categoria que passa a ser un bloc té
+            // moviments, i han d'anar a la subcategoria.
+            if (error.status !== 409) throw error;
+            if (!confirm(error.message)) return;
+            await save(true);
         }
         closeModal();
         await loadCategories();

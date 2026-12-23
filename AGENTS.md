@@ -31,9 +31,9 @@ docker compose logs -f backend        # logs
 scripts\backup.bat                    # copia de la base de datos (backup.sh fuera de Windows)
 scripts/migrate.sh                    # aplica las migraciones pendientes (copia antes; --estat para ver cuáles)
 
-cd backend-java && ./gradlew test              # 347 unitarios, sin Docker
-cd backend-java && ./gradlew integrationTest   # 231, requieren Docker
-cd frontend && npm test                        # 148
+cd backend-java && ./gradlew test              # 355 unitarios, sin Docker
+cd backend-java && ./gradlew integrationTest   # 271, requieren Docker
+cd frontend && npm test                        # 156
 cd frontend && npm run test:navegador          # todas las vistas en un navegador (ver abajo)
 ```
 
@@ -126,8 +126,8 @@ antes de asignar.
 
 ### 4. Lo que mueve dinero es `@Transactional` y relanza excepciones
 
-Tocan saldos `POST /transfers`, `DELETE /transfers/{id}`, `POST /confirm-upload`
-y el alta, edición y borrado de un movimiento. Un traspaso entre cuentas mueve
+Tocan saldos `POST /transfers`, `DELETE /transfers/{id}`, `POST /confirm-upload`,
+`POST /recurring/process` y el alta, edición y borrado de un movimiento. Un traspaso entre cuentas mueve
 las dos.
 
 ```java
@@ -157,6 +157,9 @@ backend no conoce dice que hay que reconstruirlo, que es lo que pasa cuando el
 frontend (servido desde el disco) es más nuevo que él.
 
 Borrar una transferencia **revierte** los saldos; no basta con borrar la fila.
+
+La pantalla Transferencias ya no usa `POST /transfers`: crea un movimiento con
+`compte_contrapart_id` (regla 8). La tabla `transfers` solo guarda las de antes.
 
 ### 5. Frontend: tres cosas prohibidas
 
@@ -261,7 +264,13 @@ aparte en el presupuesto (`gastat_del_fons`) y no resta de «Sin destinar». Un
 regalo pagado desde Principal con una categoría de ahorro cuenta como ahorro (el
 usuario lo aceptó: las compras van en una categoría de gasto). «Altres», donde
 caen los movimientos sin categoría, está en Gast mensual: dentro de un bloque de
-ahorro contaría como ahorro.
+ahorro contaría como ahorro. El código la busca por el nombre
+(`Category.UNCATEGORIZED`): no se puede renombrar, borrar ni convertir en grupo.
+
+**Una categoría con movimientos no pasa a ser un grupo en silencio**: el backend
+responde 409 con la pregunta y, con `moure_moviments=true`, los pasa a la
+subcategoría nueva. Las reglas de importación guardan el nombre de la categoría:
+al renombrarla se renombran con ella.
 
 **Lo que se reparte es la suma de los ingresos**, no el sueldo: el sueldo es un
 bloque de ingreso más. Cada hoja aporta el **mayor** entre su previsión y lo
@@ -283,7 +292,9 @@ una recurrente va siempre a una hoja de su sentido (lo valida
 en ningún sitio y nada lo decía. Un cambio vale **desde un mes en adelante**: no se
 modifica la fila, se cierra la versión vieja (`vigent_fins`) y se abre otra
 (`vigent_des_de`). Todo lo que lea recurrentes para un mes tiene que filtrar
-por esa vigencia; si no, las dos versiones sumarían. Un importe puesto en el
+por esa vigencia; si no, las dos versiones sumarían. La fecha siguiente se
+calcula con `advanceNextDate`, que respeta `dia_carrec`; con `plusMonths` uno del
+31 acababa en el 28. Un importe puesto en el
 presupuesto de un mes solo vale para ese mes.
 
 ### 8. Un traspaso entre tus cuentas no es ni gasto ni ingreso
@@ -324,7 +335,9 @@ descuentan `spentIn` e `incomeIn`.
 
 La identidad de un movimiento importado es **hash + cuenta**, no solo el hash: un
 traspaso deja el mismo importe el mismo día en dos extractos y la segunda pata se
-descartaba como duplicada.
+descartaba como duplicada. De dos líneas idénticas del mismo fichero, la segunda
+lleva su número en el hash (`repeticio_fitxer`): no lo pierdas entre la revisión y
+la confirmación.
 
 Lo que el hash no ve lo propone `RepeatedTransactionService`: un gasto apuntado a
 mano (o generado por un recurrente) que luego llega en el extracto (misma cuenta,
@@ -541,6 +554,7 @@ un fichero con un token y hubo que deshacerlo.
 | [HISTORIAL.md](HISTORIAL.md) | Los fallos corregidos y por qué existen estas reglas |
 | [AUTENTICACION.md](AUTENTICACION.md) | La sesión y sus límites |
 | [MCP.md](MCP.md) | Consultar los gastos desde Claude Desktop |
+| [LIFERAY.md](LIFERAY.md) | Preguntar al asistente desde otra web, como un widget de Liferay |
 | [TESTING.md](TESTING.md) | Qué cubre cada test |
 | [DESPLIEGUE.md](DESPLIEGUE.md) | Ponerla en un servidor con HTTPS, y las copias cifradas |
 | [COPIAS_DE_SEGURIDAD.md](COPIAS_DE_SEGURIDAD.md) | Copias de la base de datos y cómo restaurarlas |

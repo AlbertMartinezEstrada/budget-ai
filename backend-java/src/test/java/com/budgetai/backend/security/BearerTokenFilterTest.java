@@ -13,8 +13,8 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** Qui entra al servidor MCP. */
-class McpTokenFilterTest {
+/** Qui entra amb un token fix: el servidor MCP i l'assistent des d'una altra web. */
+class BearerTokenFilterTest {
 
     @AfterEach
     void clearContext() {
@@ -25,7 +25,7 @@ class McpTokenFilterTest {
         SecurityContextHolder.clearContext();
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/mcp");
         if (authorization != null) request.addHeader("Authorization", authorization);
-        new McpTokenFilter(configured).doFilter(request, new MockHttpServletResponse(), new MockFilterChain());
+        new BearerTokenFilter(configured, "MCP_TOKEN", "MCP").doFilter(request, new MockHttpServletResponse(), new MockFilterChain());
         return SecurityContextHolder.getContext().getAuthentication() != null;
     }
 
@@ -40,7 +40,7 @@ class McpTokenFilterTest {
     }
 
     @Test
-    @DisplayName("Sense MCP_TOKEN no hi entra ningú, ni amb un token buit")
+    @DisplayName("Sense token configurat no hi entra ningú, ni amb un token buit")
     void closedWithoutToken() throws Exception {
         assertThat(letsIn("", "Bearer ")).isFalse();
         assertThat(letsIn(null, "Bearer null")).isFalse();
@@ -49,6 +49,6 @@ class McpTokenFilterTest {
     @Test
     @DisplayName("Un token curt no deixa arrencar")
     void shortTokenIsRejected() {
-        assertThatThrownBy(() -> new McpTokenFilter("curt")).hasMessageContaining("MCP_TOKEN");
+        assertThatThrownBy(() -> new BearerTokenFilter("curt", "MCP_TOKEN", "MCP")).hasMessageContaining("MCP_TOKEN");
     }
 }

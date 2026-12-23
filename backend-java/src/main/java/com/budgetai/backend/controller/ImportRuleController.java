@@ -3,6 +3,7 @@ package com.budgetai.backend.controller;
 import com.budgetai.backend.model.ImportRule;
 import com.budgetai.backend.repository.AccountRepository;
 import com.budgetai.backend.repository.ImportRuleRepository;
+import com.budgetai.backend.service.InputLimits;
 import com.budgetai.backend.service.InvalidInputException;
 import com.budgetai.backend.service.NotFoundException;
 import org.springframework.http.ResponseEntity;
@@ -33,6 +34,7 @@ public class ImportRuleController {
         if (rule.getPattern() == null || rule.getPattern().isBlank()) {
             throw new InvalidInputException("rules.pattern-empty");
         }
+        InputLimits.requireFits("rules.pattern-too-long", rule.getPattern(), InputLimits.LONG_NAME);
         if (rule.getTransferAccount() != null) {
             Long accountId = rule.getTransferAccount().getId();
             rule.setTransferAccount(accountRepository.findById(accountId)

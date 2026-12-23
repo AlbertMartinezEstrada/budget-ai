@@ -58,3 +58,45 @@ export function savingsCategoryHint(type, own, counterpart) {
     }
     return t(type === 'EXPENSE' ? 'transfers.hint-savings-category-expense' : 'transfers.hint-savings-category-income');
 }
+
+/**
+ * Totes les transferències, de la més nova a la més antiga: les desades a la
+ * taula d'abans (GET /transfers) i els moviments marcats com a traspàs.
+ *
+ * @returns {Array<{ kind: 'transfer'|'movement', id, date, amount, source, destination, description, savingsCategory }>}
+ *   source i destination són noms; savingsCategory, on compta si mou estalvi
+ */
+export function allTransfers(oldTransfers, transactions, accounts) {
+    const accountsById = new Map((accounts || []).map(account => [account.id, account]));
+    const stored = (oldTransfers || []).map(transfer => ({
+        kind: 'transfer',
+        id: transfer.id,
+        date: transfer.data,
+        amount: transfer.import,
+        source: transfer.sourceAccount?.nom,
+        destination: transfer.destinationAccount?.nom,
+        description: transfer.descripcio || '',
+        savingsCategory: null
+    }));
+    const movements = (transactions || [])
+        .filter(transaction => transaction.compte_contrapart_id)
+        .map(transaction => {
+            const own = accountsById.get(transaction.account?.id) || transaction.account;
+            const counterpart = accountsById.get(transaction.compte_contrapart_id);
+            // Un ingrés hi entra des de l'altre compte.
+            const [source, destination] = transaction.type === 'INCOME' ? [counterpart, own] : [own, counterpart];
+            const counts = !transaction.exclos_pressupost && transferCounts(own, counterpart);
+            return {
+                kind: 'movement',
+                id: transaction.id,
+                date: transaction.data,
+                amount: transaction.cost,
+                source: source?.nom,
+                destination: destination?.nom,
+                description: transaction.descripcio_curta || '',
+                savingsCategory: counts ? transaction.categoria : null
+            };
+        });
+    return [...stored, ...movements]
+        .sort((first, second) => String(second.date).localeCompare(String(first.date)) || second.id - first.id);
+}

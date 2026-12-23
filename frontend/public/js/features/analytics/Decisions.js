@@ -70,7 +70,7 @@ function simulatorCard(data) {
                 ? `<p class="text-sm text-slate-500">${t('decisions.no-items')}</p>`
                 : `
             <div class="table-responsive">
-                <table class="table w-full text-sm">
+                <table class="table simulator-table w-full text-sm">
                     <thead>
                         <tr>
                             <th class="text-left">${t('decisions.item')}</th>
@@ -87,15 +87,15 @@ function simulatorCard(data) {
                                     <span class="font-medium">${escapeHtml(item.nom)}</span>
                                     <span class="text-xs text-slate-500 dark:text-slate-400">${escapeHtml(item.bloc || '')}</span>
                                 </td>
-                                <td class="text-right whitespace-nowrap">${item.te_pla_propi ? formatCurrency(item.pla) : `<span class="text-xs text-slate-500">${t('decisions.no-plan')}</span>`}</td>
-                                <td class="text-right whitespace-nowrap">${formatCurrency(item.mitjana_real)}</td>
-                                <td class="text-right">
+                                <td class="text-right whitespace-nowrap" data-label="${escapeHtml(t('decisions.plan-now'))}">${item.te_pla_propi ? formatCurrency(item.pla) : `<span class="text-xs text-slate-500">${t('decisions.no-plan')}</span>`}</td>
+                                <td class="text-right whitespace-nowrap" data-label="${escapeHtml(t('decisions.average'))}">${formatCurrency(item.mitjana_real)}</td>
+                                <td class="text-right" data-label="${escapeHtml(t('decisions.new'))}">
                                     <input type="number" min="0" step="5" inputmode="decimal"
                                            class="sim-input w-24 px-2 py-1 border rounded-lg text-right bg-white text-slate-900 dark:bg-slate-700 dark:text-slate-100 dark:border-slate-600"
                                            data-category="${item.categoria_id}" value="${startingValue(item)}"
                                            aria-label="${escapeHtml(t('decisions.new-plan-label', { name: item.nom }))}">
                                 </td>
-                                <td class="text-right whitespace-nowrap" data-sim-change="${item.categoria_id}">—</td>
+                                <td class="text-right whitespace-nowrap" data-sim-change="${item.categoria_id}" data-label="${escapeHtml(t('decisions.change'))}">—</td>
                             </tr>`).join('')}
                     </tbody>
                 </table>
@@ -127,7 +127,7 @@ function goalsBlock(goals) {
                     const progress = target > 0 ? Math.min(100, ((Number.parseFloat(goal.actual) || 0) / target) * 100) : 0;
                     return `<li data-goal="${goal.id}">
                         <div class="flex flex-wrap justify-between gap-2 text-sm">
-                            <span class="font-medium">${escapeHtml(goal.nom)}</span>
+                            <span class="font-medium wrap-anywhere">${escapeHtml(goal.nom)}</span>
                             <span class="text-slate-500 dark:text-slate-400">
                                 ${escapeHtml(t('decisions.goal-progress', {
                                     current: formatCurrency(goal.actual), target: formatCurrency(goal.objectiu),
@@ -260,7 +260,7 @@ function recurringCard(recurring) {
                         </div>
                         <ul class="text-sm divide-y divide-slate-100 dark:divide-slate-700">
                             ${group.partides.map(item => `<li class="flex justify-between gap-3 py-1">
-                                <span>${escapeHtml(item.nom)}
+                                <span class="wrap-anywhere">${escapeHtml(item.nom)}
                                     <span class="text-xs text-slate-500 dark:text-slate-400">${formatCurrency(item.import)} ${escapeHtml(frequencyLabel(item.frequencia))}</span>
                                 </span>
                                 <span class="whitespace-nowrap font-medium">${formatCurrency(item.anual)}</span>
@@ -298,7 +298,7 @@ function trendsCard(trends) {
                             }).join('')}
                         </div>
                         <div class="text-sm">
-                            <div><span class="font-medium">${escapeHtml(trend.nom)}</span>
+                            <div><span class="font-medium wrap-anywhere">${escapeHtml(trend.nom)}</span>
                                 <span class="text-xs text-slate-500 dark:text-slate-400">${escapeHtml(trend.bloc || '')}</span></div>
                             <div class="text-xs text-slate-600 dark:text-slate-300">${escapeHtml(trendText(trend))}</div>
                         </div>
