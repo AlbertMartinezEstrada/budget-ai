@@ -32,7 +32,7 @@ scripts\backup.bat                    # copia de la base de datos (backup.sh fue
 scripts/migrate.sh                    # aplica las migraciones pendientes (copia antes; --estat para ver cuáles)
 
 cd backend-java && ./gradlew test              # 355 unitarios, sin Docker
-cd backend-java && ./gradlew integrationTest   # 267, requieren Docker
+cd backend-java && ./gradlew integrationTest   # 271, requieren Docker
 cd frontend && npm test                        # 156
 cd frontend && npm run test:navegador          # todas las vistas en un navegador (ver abajo)
 ```
@@ -554,6 +554,7 @@ un fichero con un token y hubo que deshacerlo.
 | [HISTORIAL.md](HISTORIAL.md) | Los fallos corregidos y por qué existen estas reglas |
 | [AUTENTICACION.md](AUTENTICACION.md) | La sesión y sus límites |
 | [MCP.md](MCP.md) | Consultar los gastos desde Claude Desktop |
+| [LIFERAY.md](LIFERAY.md) | Preguntar al asistente desde otra web, como un widget de Liferay |
 | [TESTING.md](TESTING.md) | Qué cubre cada test |
 | [DESPLIEGUE.md](DESPLIEGUE.md) | Ponerla en un servidor con HTTPS, y las copias cifradas |
 | [COPIAS_DE_SEGURIDAD.md](COPIAS_DE_SEGURIDAD.md) | Copias de la base de datos y cómo restaurarlas |

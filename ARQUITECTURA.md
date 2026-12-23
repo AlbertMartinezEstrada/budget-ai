@@ -312,6 +312,12 @@ Claude Desktop ([MCP.md](MCP.md)). `McpTools` no tiene lógica: llama a
 Tiene su propia cadena de seguridad en `SecurityConfig`, con `MCP_TOKEN`: ni la
 cookie de sesión abre `/mcp`, ni el token abre el resto de la API.
 
+`POST /asistente` acepta otro token, `ASSISTANT_TOKEN`, para preguntar desde otra
+web ([LIFERAY.md](LIFERAY.md)). Su origen va en `ASSISTANT_ALLOWED_ORIGINS` y no en
+`CORS_ALLOWED_ORIGINS`: ese permite las cookies en toda la API, y otro puerto del
+mismo ordenador cuenta como el mismo sitio, así que un script de esa web podría
+leer y borrar los movimientos.
+
 ## Presupuestos: coste de vida y caja
 
 ### Categorías en árbol

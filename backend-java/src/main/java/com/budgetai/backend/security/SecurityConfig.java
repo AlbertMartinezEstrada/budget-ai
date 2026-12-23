@@ -5,6 +5,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -51,7 +52,36 @@ public class SecurityConfig {
                         .anyRequest().hasRole("MCP"))
                 .exceptionHandling(exceptions -> exceptions
                         .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
-                .addFilterBefore(new McpTokenFilter(mcpToken), UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(new BearerTokenFilter(mcpToken, "MCP_TOKEN", "MCP"), UsernamePasswordAuthenticationFilter.class)
+                .build();
+    }
+
+    /**
+     * Preguntar a l'assistent des d'una altra web (un widget de Liferay), amb el
+     * seu token. La cookie és SameSite=Strict i no hi viatja, i obrir-hi la sessió
+     * donaria tota l'API.
+     *
+     * Només POST /asistente, i només si la petició porta Authorization: la
+     * pantalla de l'assistent, amb la seva cookie, segueix per la cadena normal.
+     */
+    @Bean
+    @Order(2)
+    public SecurityFilterChain assistantTokenFilterChain(HttpSecurity http,
+                                                         @Value("${app.assistant.token}") String assistantToken) throws Exception {
+        return http
+                .securityMatcher(request -> HttpMethod.POST.matches(request.getMethod())
+                        && "/asistente".equals(request.getRequestURI())
+                        && request.getHeader(HttpHeaders.AUTHORIZATION) != null)
+                .cors(cors -> {})
+                .csrf(csrf -> csrf.disable())
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(authorization -> authorization
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                        .anyRequest().hasRole("ASSISTANT"))
+                .exceptionHandling(exceptions -> exceptions
+                        .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+                .addFilterBefore(new BearerTokenFilter(assistantToken, "ASSISTANT_TOKEN", "ASSISTANT"),
+                        UsernamePasswordAuthenticationFilter.class)
                 .build();
     }
 

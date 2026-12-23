@@ -296,12 +296,18 @@ PDF). Que cada tros sàpiga la seva pàgina, que un d'escanejat o un fitxer que 
 és un PDF es rebutgin, que una font inventada pel model no surti, i que documents
 i moviments no es barregin a la cerca.
 
-### `McpTokenFilterTest` i `McpServerIntegrationTest`
+### `BearerTokenFilterTest` i `McpServerIntegrationTest`
 
 El servidor MCP amb un client MCP de debò, per HTTP. Que surtin les tres eines i
 totes diguin que només llegeixen, que en tornin les dades, que un error digui què
 passa, i qui hi entra: només el token propi, ni la sessió de l'aplicació ni un
 token buit. Per provar-lo a mà, MCP Inspector (`MCP.md`).
+
+### `AssistantTokenIntegrationTest`
+
+Preguntar a l'assistent des d'una altra web (`LIFERAY.md`): el token només obre
+`POST /asistente`, i l'origen configurat hi pot cridar sense cookies però no a cap
+altra ruta. El frontend hi continua entrant amb la seva sessió.
 
 ### `AssistantServiceTest` i `ModelsWithoutKeyTest`
 

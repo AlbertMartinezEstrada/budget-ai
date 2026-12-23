@@ -596,7 +596,8 @@ de quien lo envía en `deutors`). Son solo de entrada: no se devuelven.
   idioma de `Accept-Language`). Si Gemini no contesta o rechaza la clave, **502**:
   el motivo está en el log del backend.
 - `POST /asistente` - Contesta una pregunta sobre los gastos, en el idioma de
-  `Accept-Language`. Solo consulta.
+  `Accept-Language`. Solo consulta. Además de la sesión, acepta
+  `Authorization: Bearer <ASSISTANT_TOKEN>`. Ver [LIFERAY.md](../LIFERAY.md).
   ```json
   {"pregunta": "¿Cuánto gasté en restaurantes en septiembre?"}
   ```
