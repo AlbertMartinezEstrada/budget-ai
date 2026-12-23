@@ -449,7 +449,14 @@ formulari diria una cosa i en desar-lo en passaria una altra), que el
 desplegable no ofereixi el mateix compte i que els noms s'escapin. I l'avís
 d'una categoria d'estalvi (`savingsCategoryHint`), amb el criteri de
 `MoneyFlows`: des del dia a dia és estalvi, marcat com a traspàs o no, i pagat
-des d'un compte d'estalvi és gastat del fons.
+des d'un compte d'estalvi és gastat del fons. I que la llista de transferències
+(`allTransfers`) ajunti les d'abans i els moviments marcats, amb l'origen i el
+destí ben posats encara que el moviment sigui l'entrada.
+
+### `frontend/test/dates.test.js`
+
+Que la data que proposen els formularis sigui la del dia local, també de
+matinada, i que cap vista no torni a fer servir `toISOString()` per calcular-la.
 
 ### `frontend/test/budgetReview.test.js`
 
@@ -699,6 +706,11 @@ nova.
   error: el recurrent simplement no sortia al pressupost.
   També que assignar dos cops la mateixa categoria i els mateixos mesos es
   rebutgi en lloc de sumar-se, i que un període més llarg o un altre mes no.
+- `AppFixesIntegrationTest`: els errors trobats amb casos d'ús. Que processar
+  recurrents creï tots els mesos vençuts, només dels que tenen compte, i quadri
+  el saldo; que no es pugui esborrar un compte o una categoria que encara es fa
+  servir, dient per què; que una meta es pugui editar; i que un període del
+  revés, un nom repetit o buit i una meta negativa es rebutgin.
 - `InternalTransfersIntegrationTest`: traspassos entre comptes propis, per HTTP
   com els fa la pantalla. Que el traspàs a Revolut no compti i el que s'hi paga
   sí, a la seva categoria; que el de Trade Republic compti a Estalvis i el
@@ -764,7 +776,8 @@ desmarcat i dir a quin moviment s'assembla; importat igualment, Transaccions ha
 d'avisar que hi és dues vegades i deixar d'avisar en esborrar-ne un.
 Fa doble clic a Desar a transferències, comptes, metes, recurrents i pressupost,
 i només s'ha d'enviar una petició (la resposta es falseja: no es desa res).
-Obre també el pressupost de l'any que ve.
+Obre també el pressupost de l'any que ve, i comprova que en obrir un formulari
+s'hi pugui escriure directament i que Escape el tanqui.
 I a mida de mòbil (390 × 667) obre i tanca el menú plegat i torna a passar per
 totes les vistes i formularis. Falla amb:
 

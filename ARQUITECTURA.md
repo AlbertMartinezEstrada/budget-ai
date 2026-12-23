@@ -139,12 +139,13 @@ quieren poner a cero". Editar una cuenta le borraba el saldo por esto.
 
 ### Operaciones que mueven dinero
 
-Tres sitios tocan saldos, y los tres son `@Transactional`:
+Estos sitios tocan saldos, y todos son `@Transactional`:
 
 | Operación | Qué hace |
 |---|---|
 | `POST /transfers` | Resta del origen, suma al destino, guarda la transferencia |
 | `DELETE /transfers/{id}` | **Revierte** el movimiento y borra la fila |
+| `POST /recurring/process` | Crea los cargos vencidos de los recurrentes con cuenta y ajusta su saldo |
 | `POST /confirm-upload` | Guarda los movimientos y ajusta el saldo de la cuenta |
 | `POST/PUT/DELETE /gastos` | Lo mismo con un movimiento suelto: editar y borrar revierten antes |
 
@@ -365,6 +366,12 @@ esa marca, ver 600 € de caja cuando el coste de vida dice 50 € parece un err
 **Las recurrentes no mueven dinero.** Definen cuánto cuesta algo al mes; el
 dinero real lo sigue poniendo la transacción importada del CSV.
 
+La excepción es el botón «Procesar» (`POST /recurring/process`), para quien no
+importa extractos: crea un movimiento por cada cargo vencido, todos los periodos
+de una vez, y mueve el saldo. Solo con las que tienen cuenta: sin ella, el gasto
+contaba en el presupuesto y no salía de ningún saldo. Las que no la tienen se
+quedan como previsión y la respuesta dice cuáles son.
+
 ### Recurrentes: la plantilla de cada mes
 
 El menú **Recurrentes** de Presupuestos (`/fixed-costs`; empezó llamándose
@@ -550,6 +557,11 @@ cuenta de cuyo extracto sale, y `InternalTransferService` suma o resta lo mismo
 en la otra cuenta. Así Trade Republic sube sin importar su extracto. Borrar el
 traspaso revierte los dos saldos, y editarlo es revertir y volver a aplicar,
 como cualquier movimiento.
+
+**La pantalla Transferencias crea estos mismos traspasos.** Antes guardaba en una
+tabla aparte (`transfers`) que ni el presupuesto ni la importación miran: 200 €
+al ahorro contaban o no según desde qué pantalla se apuntaran. Las de antes
+siguen en la lista y se pueden borrar, pero siguen sin contar como ahorro.
 
 **La otra pata se reconoce al importar.** Al subir el extracto de Revolut, la
 entrada de 100 € es el mismo dinero que ya movió el traspaso. En la revisión,

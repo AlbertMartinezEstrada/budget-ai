@@ -32,8 +32,8 @@ scripts\backup.bat                    # copia de la base de datos (backup.sh fue
 scripts/migrate.sh                    # aplica las migraciones pendientes (copia antes; --estat para ver cuáles)
 
 cd backend-java && ./gradlew test              # 347 unitarios, sin Docker
-cd backend-java && ./gradlew integrationTest   # 231, requieren Docker
-cd frontend && npm test                        # 148
+cd backend-java && ./gradlew integrationTest   # 246, requieren Docker
+cd frontend && npm test                        # 156
 cd frontend && npm run test:navegador          # todas las vistas en un navegador (ver abajo)
 ```
 
@@ -126,8 +126,8 @@ antes de asignar.
 
 ### 4. Lo que mueve dinero es `@Transactional` y relanza excepciones
 
-Tocan saldos `POST /transfers`, `DELETE /transfers/{id}`, `POST /confirm-upload`
-y el alta, edición y borrado de un movimiento. Un traspaso entre cuentas mueve
+Tocan saldos `POST /transfers`, `DELETE /transfers/{id}`, `POST /confirm-upload`,
+`POST /recurring/process` y el alta, edición y borrado de un movimiento. Un traspaso entre cuentas mueve
 las dos.
 
 ```java
@@ -157,6 +157,9 @@ backend no conoce dice que hay que reconstruirlo, que es lo que pasa cuando el
 frontend (servido desde el disco) es más nuevo que él.
 
 Borrar una transferencia **revierte** los saldos; no basta con borrar la fila.
+
+La pantalla Transferencias ya no usa `POST /transfers`: crea un movimiento con
+`compte_contrapart_id` (regla 8). La tabla `transfers` solo guarda las de antes.
 
 ### 5. Frontend: tres cosas prohibidas
 
