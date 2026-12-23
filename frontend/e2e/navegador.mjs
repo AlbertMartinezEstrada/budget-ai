@@ -815,7 +815,7 @@ function offScreenOnPhone() {
     };
     const describe = (element) => `${element.tagName.toLowerCase()}${element.id ? `#${element.id}` : ''}`
         + ` «${(element.innerText || element.value || '').trim().replace(/\s+/g, ' ').slice(0, 30)}»`;
-    const outside = [...document.querySelectorAll('.top-bar *, #main-content *')].filter(element => {
+    const outside = [...document.querySelectorAll('.top-bar *, .bottom-nav *, #main-content *')].filter(element => {
         const box = element.getBoundingClientRect();
         if (box.width === 0 || box.height === 0) return false;
         const style = getComputedStyle(element);
@@ -842,6 +842,50 @@ function unreachableFormParts() {
     return problems;
 }
 
+/**
+ * El botó del tema: canvia a l'instant, es desa als ajustos i es recorda. En
+ * tornar a carregar, la pàgina ja ha de sortir en fosc abans que contesti el
+ * backend, i a Anàlisi els gràfics s'han de tornar a pintar sense perdre el
+ * període triat.
+ */
+async function checkThemeToggle() {
+    currentStep = 'tema · botó';
+    const isDark = () => page.evaluate(() => document.documentElement.classList.contains('dark'));
+    const toggle = async () => {
+        await Promise.all([
+            page.waitForResponse(response => response.url().endsWith('/settings') && response.request().method() !== 'GET'
+                && response.request().method() !== 'OPTIONS'),
+            page.click('#theme-toggle')
+        ]);
+        await waitForQuietNetwork();
+    };
+    await openView('analytics', 'light');
+    await page.selectOption('#general-kind', { index: 1 });
+    await waitForQuietNetwork();
+    const kind = await page.inputValue('#general-kind');
+    const axisColor = () => page.evaluate(() => window.Chart.getChart('evolution-chart')?.options.scales.y.ticks.color);
+    const lightAxis = await axisColor();
+    await toggle();
+    if (!await isDark()) fail('el botó no posa el tema fosc');
+    if (!lightAxis || await axisColor() === lightAxis) fail('en canviar de tema, el gràfic es queda amb els colors del clar');
+    if (await page.inputValue('#general-kind') !== kind) fail('en canviar de tema es perd el període triat');
+
+    await page.route(url => url.pathname.endsWith('/auth/me'), async route => {
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        await route.continue();
+    }, { times: 1 });
+    await page.goto('about:blank');
+    await page.goto(`${FRONTEND_URL}/#settings`, { waitUntil: 'domcontentloaded' });
+    if (!await isDark()) fail('en tornar a carregar, la pàgina surt en clar fins que contesta el backend');
+    await page.waitForSelector('#settings-content', { state: 'visible' });
+    await waitForQuietNetwork();
+    if (await page.inputValue('input[name="theme"]:checked') !== 'dark') fail('Configuració no diu que el tema és el fosc');
+    await toggle();
+    if (await isDark()) fail('el botó no torna al tema clar');
+    if (await page.inputValue('input[name="theme"]:checked') !== 'light') fail('el botó no canvia el tema marcat a Configuració');
+}
+await checkThemeToggle();
+
 /** El menú: plegat d'entrada, s'obre amb el botó i es tanca triant una vista o amb Escape. */
 async function checkMobileMenu() {
     currentStep = 'mòbil · menú';
@@ -864,6 +908,12 @@ async function checkMobileMenu() {
     await page.waitForSelector('#add-debt-btn');
     if (await page.evaluate(() => document.getElementById('main').inert)) fail('amb el menú tancat, la pàgina no respon');
     await waitForQuietNetwork();
+    const marked = () => page.$$eval('.bottom-nav .active', links => links.map(link => link.id || link.dataset.view).join(' '));
+    if (await marked() !== 'menu-open') fail(`a Deutes, la barra de baix marca «${await marked()}» i no «Més»`);
+    await page.click('.bottom-nav [data-view="transactions"]');
+    await page.waitForSelector('#add-transaction-btn');
+    await waitForQuietNetwork();
+    if (await marked() !== 'transactions') fail(`a Moviments, la barra de baix marca «${await marked()}»`);
 }
 
 await page.setViewportSize(PHONE);
@@ -910,6 +960,13 @@ function overflowingTexts() {
     return problems;
 }
 
+/** Els noms de la barra de baix del mòbil, que té cinc botons en 390 px, sense tallar ni partir. */
+function overflowingBottomNav() {
+    return [...document.querySelectorAll('.bottom-link span:last-child')]
+        .filter(label => label.getBoundingClientRect().width > label.parentElement.clientWidth || label.offsetHeight > 24)
+        .map(label => `la barra de baix no té lloc per a «${label.textContent}»`);
+}
+
 for (const { code } of [...LANGUAGES].reverse()) {
     const messages = parseProperties(fs.readFileSync(path.join(HERE, '..', 'public', 'lang', `Language_${code}.properties`), 'utf8'));
     currentStep = `idioma ${code}`;
@@ -919,6 +976,9 @@ for (const { code } of [...LANGUAGES].reverse()) {
     for (const [view, label] of menu) {
         if (label !== messages.get(`nav.${view}`)) fail(`el menú diu «${label}» a ${view} i en ${code} és «${messages.get(`nav.${view}`)}»`);
     }
+    await page.setViewportSize(PHONE);
+    for (const problem of await page.evaluate(overflowingBottomNav)) fail(problem);
+    await page.setViewportSize(DESKTOP);
     for (const { view } of VIEWS) {
         currentStep = `${view} · ${code}`;
         await openView(view, 'light');

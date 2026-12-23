@@ -81,14 +81,13 @@ let pendingRemoval = null;
 
 export async function initDebts(container) {
     container.innerHTML = `
-        <div class="page-header flex flex-wrap justify-between items-center gap-3 mb-2">
-            <h2 class="text-2xl font-bold text-slate-800 dark:text-slate-100">${t('debts.title')}</h2>
-            <button id="add-debt-btn" class="bg-primary text-white px-4 py-2 rounded-2xl hover:bg-primary/90 flex items-center gap-2">
+        <div class="page-header">
+            <p class="page-subtitle">${t('debts.intro')}</p>
+            <button id="add-debt-btn" class="btn btn-primary">
                 <span class="material-symbols-outlined">add</span>
                 ${t('debts.add')}
             </button>
         </div>
-        <p class="text-sm text-slate-500 dark:text-slate-400 mb-6 max-w-3xl">${t('debts.intro')}</p>
 
         <div id="debt-totals" class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6"></div>
         <div id="debts-list" class="space-y-8">
@@ -96,7 +95,7 @@ export async function initDebts(container) {
         </div>
 
         <div id="debt-modal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 p-4">
-            <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 w-full max-w-md max-h-full overflow-y-auto">
+            <div class="bg-white dark:bg-slate-800 rounded-2xl p-6 w-full max-w-md max-h-full overflow-y-auto">
                 <h3 class="text-xl font-bold mb-4" id="debt-modal-title">${t('debts.add')}</h3>
                 <form id="debt-form" class="space-y-4">
                     <input type="hidden" id="debt-id">
@@ -180,17 +179,17 @@ export async function initDebts(container) {
         </div>
 
         <div id="receipt-modal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 p-4">
-            <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 w-full max-w-md max-h-full overflow-y-auto">
+            <div class="bg-white dark:bg-slate-800 rounded-2xl p-6 w-full max-w-md max-h-full overflow-y-auto">
                 <h3 class="text-xl font-bold mb-1" id="receipt-modal-title">${t('debts.remove-receipt-title')}</h3>
                 <p class="text-sm text-slate-500 dark:text-slate-400 mb-4" id="receipt-modal-hint"></p>
                 <div class="space-y-3">
                     <button type="button" data-receipt-choice="skip"
-                            class="w-full text-left p-3 rounded-2xl border hover:bg-gray-50 dark:hover:bg-slate-700">
+                            class="w-full text-left p-3 rounded-xl border hover:bg-gray-50 dark:hover:bg-slate-700">
                         <span class="font-medium block">${t('debts.skip')}</span>
                         <span class="text-sm text-slate-500 dark:text-slate-400 block" id="receipt-skip-hint"></span>
                     </button>
                     <button type="button" data-receipt-choice="discount"
-                            class="w-full text-left p-3 rounded-2xl border hover:bg-gray-50 dark:hover:bg-slate-700">
+                            class="w-full text-left p-3 rounded-xl border hover:bg-gray-50 dark:hover:bg-slate-700">
                         <span class="font-medium block">${t('debts.discount')}</span>
                         <span class="text-sm text-slate-500 dark:text-slate-400 block" id="receipt-discount-hint"></span>
                     </button>
@@ -308,7 +307,7 @@ function renderPersonBlock(block) {
             : ''
     ].filter(Boolean);
     return `
-        <div class="bg-white dark:bg-slate-800 rounded-3xl p-4 shadow-xs border" data-person="${block.person.id}">
+        <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 shadow-xs border" data-person="${block.person.id}">
             <div class="flex flex-wrap justify-between items-baseline gap-2 mb-2">
                 <h4 class="font-semibold text-lg flex items-center gap-1">
                     <span class="material-symbols-outlined text-base" aria-hidden="true">person</span>
@@ -364,15 +363,15 @@ function renderPersonDebt(debt) {
 function debtActions(debt) {
     return `
         ${debt.saldat ? '' : `
-            <button data-action="settle" data-id="${debt.id}" class="p-1 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 text-emerald-700 rounded-lg"
+            <button data-action="settle" data-id="${debt.id}" class="icon-btn text-emerald-700"
                     title="${t('debts.mark-paid')}" aria-label="${t('debts.mark-paid')}">
-                <span class="material-symbols-outlined text-sm">task_alt</span>
+                <span class="material-symbols-outlined">task_alt</span>
             </button>`}
-        <button data-action="edit" data-id="${debt.id}" class="p-1 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg" title="${t('common.edit')}">
-            <span class="material-symbols-outlined text-sm">edit</span>
+        <button data-action="edit" data-id="${debt.id}" class="icon-btn" title="${t('common.edit')}">
+            <span class="material-symbols-outlined">edit</span>
         </button>
-        <button data-action="delete" data-id="${debt.id}" class="p-1 hover:bg-red-50 dark:hover:bg-red-500/10 text-red-600 rounded-lg" title="${t('common.delete')}">
-            <span class="material-symbols-outlined text-sm">delete</span>
+        <button data-action="delete" data-id="${debt.id}" class="icon-btn icon-btn-danger" title="${t('common.delete')}">
+            <span class="material-symbols-outlined">delete</span>
         </button>
     `;
 }
@@ -397,7 +396,7 @@ function renderTotals() {
         const pending = totalOf(direction, 'pendent');
         const overdue = totalOf(direction, 'endarrerit');
         return `
-            <div class="bg-white dark:bg-slate-800 rounded-3xl p-4 shadow-xs border">
+            <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 shadow-xs border">
                 <div class="text-sm text-slate-500 dark:text-slate-400">${t(labels.titol)}</div>
                 <div class="text-2xl font-bold ${direction === 'DEC' ? 'text-red-600' : 'text-green-700'}">
                     ${formatCurrency(pending)}
@@ -423,9 +422,10 @@ function renderCard(debt) {
     const expanded = expandedDebts.has(debt.id);
 
     return `
-        <div class="bg-white dark:bg-slate-800 rounded-3xl p-4 shadow-xs border ${debt.saldat ? 'opacity-60' : ''}">
-            <div class="flex justify-between items-start gap-2 mb-2">
-                <div class="min-w-0">
+        <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 shadow-xs border ${debt.saldat ? 'opacity-60' : ''}">
+            <div class="flex flex-wrap justify-between items-start gap-2 mb-2">
+                <!-- Al mòbil, les accions baixen de línia abans de tallar el nom. -->
+                <div class="min-w-0" style="flex: 1 1 11rem;">
                     <h4 class="font-semibold truncate">${escapeHtml(debt.nom)}</h4>
                     <div class="text-xs text-slate-500 dark:text-slate-400">
                         ${escapeHtml(t('debts.lent-on', { amount: formatCurrency(amount), date: formatDate(debt.data) }))}

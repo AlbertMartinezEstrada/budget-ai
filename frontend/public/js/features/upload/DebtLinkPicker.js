@@ -17,7 +17,7 @@ import { debtOptionLabel } from '../../debtLinks.js';
 export function setUpDebtLinkPicker(container, { save, remove }) {
     container.insertAdjacentHTML('beforeend', `
         <div id="debt-link-modal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 p-4">
-            <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 w-full max-w-md max-h-full overflow-y-auto">
+            <div class="bg-white dark:bg-slate-800 rounded-2xl p-6 w-full max-w-md max-h-full overflow-y-auto">
                 <h3 class="text-xl font-bold mb-1">${t('upload.debt-title')}</h3>
                 <p id="debt-link-summary" class="text-sm font-medium mb-4"></p>
                 <label class="block text-sm font-medium mb-1" for="debt-link-debt">${t('transactions.debt')}</label>

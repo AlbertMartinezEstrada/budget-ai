@@ -4,84 +4,108 @@
     background-color: var(--bg-body);
 }
 
-/* Sidebar */
+/* ============ BARRA LATERAL ============ */
+
+/* Segueix el tema, com la resta: en clar és clara. Els seus colors són
+   variables de main.css, i no classes de text de les vistes. */
 .sidebar {
-    width: 280px;
+    width: 256px;
     flex-shrink: 0;
     overflow-y: auto;
     background-color: var(--bg-sidebar);
-    color: var(--text-inverse);
+    color: var(--text-main);
     display: flex;
     flex-direction: column;
-    padding: var(--app-spacing-md);
+    padding: 1.25rem 0.875rem;
     border-right: 1px solid var(--border-color);
 }
 
-/* El botó que obre el menú, el que el tanca i el fons enfosquit: només al
+/* El botó que tanca el menú, el fons enfosquit i la barra de baix: només al
    mòbil (al final d'aquest fitxer). */
-.menu-open, .menu-close, .menu-backdrop {
+.menu-close, .menu-backdrop, .bottom-nav {
     display: none;
 }
 
 .sidebar-header {
-    margin-bottom: var(--app-spacing-lg);
+    margin-bottom: 1.25rem;
+    padding-inline: 0.5rem;
     display: flex;
     align-items: center;
-    gap: var(--app-spacing-sm);
+    gap: 0.75rem;
 }
 
-/* La barra lateral és fosca en tots dos temes (--bg-sidebar): el logotip i els
-   enllaços porten colors per a fons fosc, no els del contingut. L'indi 600 i el
-   slate 600 que es llegeixen sobre blanc no arriben a 2.5:1 sobre gray-800. */
+.sidebar-mark {
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: var(--app-radius-md);
+    background-color: var(--primary-color);
+    color: #fff;
+    font-size: 1.375rem;
+}
+
 .sidebar-logo {
-    font-size: 1.5rem;
+    font-size: 1.125rem;
     font-weight: 700;
-    color: #a5b4fc; /* Indigo 300 */
+    letter-spacing: -0.01em;
+    color: var(--text-main);
 }
 
 .nav-links {
-    list-style: none;
     display: flex;
     flex-direction: column;
-    gap: var(--app-spacing-xs);
+    gap: 1rem;
 }
 
-.nav-link {
+.nav-group {
     display: flex;
-    align-items: center;
-    gap: var(--app-spacing-sm);
-    padding: var(--app-spacing-sm);
-    border-radius: var(--app-radius-md);
-    color: #9ca3af; /* Gray 400 */
-    transition: all 0.2s ease;
-    cursor: pointer;
+    flex-direction: column;
+    gap: 0.125rem;
+}
+
+.nav-heading {
+    padding: 0 0.75rem 0.25rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-secondary);
 }
 
 .sidebar .nav-link {
-    color: #94a3b8; /* Slate 400 */
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: var(--app-radius-md);
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+    transition: background-color 0.15s, color 0.15s;
+}
+
+.sidebar .nav-link .material-symbols-outlined {
+    font-size: 1.25rem;
 }
 
 .sidebar .nav-link:hover {
-    background-color: rgba(255, 255, 255, 0.06);
-    color: #e2e8f0; /* Slate 200 */
+    background-color: var(--bg-hover);
+    color: var(--text-main);
 }
 
 .sidebar .nav-link.active {
-    background-color: rgba(99, 102, 241, 0.2);
-    color: #c7d2fe; /* Indigo 200 */
+    background-color: var(--accent-soft);
+    color: var(--accent-text);
+    font-weight: 600;
 }
 
-.nav-icon {
-    width: 24px;
-    height: 24px;
-    /* Placeholder for icons */
-    background-color: currentColor;
-    mask-size: contain;
-    mask-repeat: no-repeat;
-    mask-position: center;
+/* La icona plena, a més del color: el color sol no ho diu tot a tothom. */
+.sidebar .nav-link.active .material-symbols-outlined,
+.bottom-link.active .material-symbols-outlined {
+    font-variation-settings: 'FILL' 1;
 }
 
-/* Main Content */
+/* ============ CONTINGUT ============ */
+
 .main-content {
     flex: 1;
     min-width: 0; /* Una taula ampla es desplaça a dins, no eixampla la pàgina. */
@@ -92,60 +116,167 @@
 }
 
 .top-bar {
+    flex-shrink: 0;
     height: 64px;
     background-color: var(--bg-surface);
     border-bottom: 1px solid var(--border-color);
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0 var(--app-spacing-lg);
-    box-shadow: var(--app-shadow-sm);
+    gap: 1rem;
+    padding: 0 1.5rem;
 }
 
 .page-title {
-    font-size: 1.25rem;
-    font-weight: 600;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 1.375rem;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    color: var(--text-main);
+}
+
+.top-bar-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-shrink: 0;
+}
+
+.top-bar-import {
+    margin-right: 0.5rem;
+}
+
+/* El botó del tema ensenya la icona del que hi posarà. */
+html.dark .theme-icon-dark,
+html:not(.dark) .theme-icon-light {
+    display: none;
 }
 
 .content-area {
     flex: 1;
-    padding: var(--app-spacing-lg);
+    padding: 1.5rem;
     overflow-y: auto;
 }
 
-/* Cards Grid */
+/* En una pantalla molt ampla, les targetes i les línies de text no s'estiren
+   d'una punta a l'altra. */
+.content-area > * {
+    max-width: 88rem;
+    margin-inline: auto;
+}
+
+/* Sota la capçalera: què s'hi fa, i els botons de la vista. El nom ja el diu
+   la capçalera; abans sortia dues vegades. */
+.page-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1.5rem;
+    margin-bottom: 1.5rem;
+}
+
+.page-subtitle {
+    flex: 1 1 20rem;
+    max-width: 48rem;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--text-secondary);
+}
+
+.page-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+/* ============ TARGETES ============ */
+
 .dashboard-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: var(--app-spacing-md);
-    margin-bottom: var(--app-spacing-lg);
+    gap: var(--app-spacing-sm);
+    margin-bottom: var(--app-spacing-sm);
 }
 
 .card {
     background-color: var(--bg-surface);
     border-radius: var(--app-radius-lg);
-    padding: var(--app-spacing-md);
+    padding: 1.25rem;
     box-shadow: var(--app-shadow-sm);
     border: 1px solid var(--border-color);
 }
 
 .card-header {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
+    gap: 0.75rem;
     margin-bottom: var(--app-spacing-sm);
 }
 
 .card-title {
     font-size: 1rem;
     font-weight: 600;
+    color: var(--text-main);
+}
+
+/* Una xifra del tauler: el nom i la icona a dalt, i la xifra ben gran. */
+.stat-card {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    align-content: start;
+    row-gap: 0.25rem;
+}
+
+.stat-card .card-title {
+    grid-row: 1;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+}
+
+.stat-icon {
+    grid-row: 1;
+    grid-column: 2;
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: var(--app-radius-md);
+    font-size: 1.25rem;
+}
+
+.stat-icon-income { color: var(--tone-income); background-color: var(--tone-income-soft); }
+.stat-icon-expense { color: var(--tone-expense); background-color: var(--tone-expense-soft); }
+.stat-icon-savings { color: var(--tone-savings); background-color: var(--tone-savings-soft); }
+.stat-icon-balance { color: var(--accent-text); background-color: var(--accent-soft); }
+
+.stat-value {
+    grid-column: 1 / -1;
+    font-size: 1.75rem;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+}
+
+.stat-label {
+    grid-column: 1 / -1;
+    font-size: 0.8125rem;
     color: var(--text-secondary);
 }
 
 /*
- * Al mòbil, la barra lateral és un menú que s'obre per sobre de la pàgina
- * (mobileMenu.js). El límit és el "md" de Tailwind, el mateix que fan servir
- * les vistes; a 768 px, la barra i el contingut ja hi caben.
+ * Al mòbil, la barra de baix té les vistes de cada dia i «Més» obre la barra
+ * lateral com un menú per sobre de la pàgina (mobileMenu.js). El límit és el
+ * "md" de Tailwind, el mateix que fan servir les vistes.
  */
 @media (max-width: 767.98px) {
     .app-container {
@@ -156,8 +287,8 @@
         position: fixed;
         inset: 0 auto 0 0;
         z-index: 60; /* Per sobre dels formularis de les vistes (z-50). */
-        width: min(280px, 85vw);
-        padding: var(--app-spacing-sm);
+        width: min(290px, 85vw);
+        padding: 1rem 0.875rem calc(1rem + env(safe-area-inset-bottom));
         transform: translateX(-100%);
         /* Plegat no ha de rebre el focus ni sortir a un lector de pantalla. */
         visibility: hidden;
@@ -170,32 +301,27 @@
     }
 
     .sidebar-header {
-        margin-bottom: var(--app-spacing-sm);
         padding-right: 2.75rem; /* El lloc del botó de tancar. */
     }
 
-    .sidebar .nav-links {
-        padding-inline: 0;
+    .sidebar .nav-link {
+        padding-block: 0.625rem;
     }
 
-    .menu-open, .menu-close {
+    .menu-close {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        flex-shrink: 0;
+        position: absolute;
+        top: 0.75rem;
+        right: 0.75rem;
         width: 2.75rem; /* 44 px: es pot encertar amb el dit. */
         height: 2.75rem;
         border: 0;
         border-radius: var(--app-radius-md);
         background: transparent;
+        color: var(--text-secondary);
         cursor: pointer;
-    }
-
-    .menu-close {
-        position: absolute;
-        top: var(--app-spacing-xs);
-        right: var(--app-spacing-xs);
-        color: #e2e8f0; /* Slate 200: la barra és fosca en tots dos temes. */
     }
 
     .sidebar.open + .menu-backdrop {
@@ -203,17 +329,88 @@
         position: fixed;
         inset: 0;
         z-index: 55;
-        background-color: rgba(0, 0, 0, 0.5);
+        background-color: rgba(2, 6, 23, 0.55);
     }
 
-    /* A la capçalera, només les icones: el nom de cada botó és al seu title. */
-    .top-bar-label, .hidden-mobile {
+    .top-bar {
+        height: 56px;
+        padding-inline: 1rem;
+        gap: 0.5rem;
+    }
+
+    .top-bar-actions {
+        gap: 0;
+        margin-right: -0.5rem;
+    }
+
+    .top-bar .icon-btn {
+        width: 2.75rem;
+        height: 2.75rem;
+    }
+
+    .top-bar .top-bar-import {
         display: none;
     }
-}
 
-@media (prefers-reduced-motion: reduce) {
-    .sidebar {
-        transition: none;
+    .content-area {
+        padding: 1rem;
+    }
+
+    .page-header {
+        margin-bottom: 1rem;
+    }
+
+    .card {
+        padding: 1rem;
+    }
+
+    /* Les quatre xifres, de dues en dues: d'una en una omplien la pantalla. */
+    .dashboard-grid {
+        grid-template-columns: 1fr 1fr;
+        gap: 0.75rem;
+        margin-bottom: 0.75rem;
+    }
+
+    .stat-value {
+        font-size: 1.25rem;
+    }
+
+    .stat-label {
+        font-size: 0.75rem;
+    }
+
+    .bottom-nav {
+        flex-shrink: 0;
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        background-color: var(--bg-surface);
+        border-top: 1px solid var(--border-color);
+        padding: 0.25rem 0.25rem calc(0.25rem + env(safe-area-inset-bottom));
+    }
+
+    .bottom-link {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 0.125rem;
+        min-height: 3rem;
+        padding: 0.25rem 0;
+        border: 0;
+        border-radius: var(--app-radius-md);
+        background: transparent;
+        color: var(--text-secondary);
+        font-size: 0.6875rem;
+        font-weight: 500;
+        cursor: pointer;
+    }
+
+    .bottom-link .material-symbols-outlined {
+        font-size: 1.5rem;
+    }
+
+    .bottom-link.active {
+        color: var(--accent-text);
+        font-weight: 600;
     }
 }

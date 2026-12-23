@@ -3,7 +3,7 @@ import {
     monthName, startingValue, simulate, goalComparison, projectionText, simulationChanges,
     frequencyLabel, recurringGroups, trendText
 } from '../../decisions.js';
-import { chartTheme } from '../../generalAnalysis.js';
+import { seriesColor } from '../../generalAnalysis.js';
 import { appliedText } from '../../budgetReview.js';
 import { t } from '../../i18n.js';
 
@@ -16,7 +16,7 @@ import { t } from '../../i18n.js';
  * POST /budgets/apply-changes que les propostes de la pestanya Presupuesto.
  */
 
-const card = 'bg-white dark:bg-slate-800 rounded-3xl p-4 shadow-xs border border-slate-200 dark:border-slate-700';
+const card = 'bg-white dark:bg-slate-800 rounded-2xl p-4 shadow-xs border border-slate-200 dark:border-slate-700';
 
 export async function initDecisions(container) {
     container.innerHTML = `<p class="text-sm text-slate-500">${t('common.loading')}</p>`;
@@ -24,7 +24,7 @@ export async function initDecisions(container) {
     try {
         data = await getDecisions();
     } catch (error) {
-        container.innerHTML = `<div class="p-3 rounded-2xl text-sm bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300">
+        container.innerHTML = `<div class="p-3 rounded-xl text-sm bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300">
             ${escapeHtml(t('decisions.load-failed', { message: error.message }))}</div>`;
         return;
     }
@@ -138,7 +138,7 @@ function goalsBlock(goals) {
                             </span>
                         </div>
                         <div class="h-2 bg-slate-100 dark:bg-slate-700 rounded-full mt-1">
-                            <div class="h-full rounded-full" style="width: ${progress.toFixed(1)}%; background-color: ${chartTheme(document.documentElement.classList.contains('dark')).series[2]}"></div>
+                            <div class="h-full rounded-full" style="width: ${progress.toFixed(1)}%; background-color: ${seriesColor(2)}"></div>
                         </div>
                         <div class="text-xs mt-1" data-goal-projection></div>
                     </li>`;
@@ -275,7 +275,6 @@ function recurringCard(recurring) {
 // ============ EL QUE PUJA ============
 
 function trendsCard(trends) {
-    const theme = chartTheme(document.documentElement.classList.contains('dark'));
     return `
         <div class="${card}" id="trends">
             <h3 class="text-lg font-semibold mb-1">${t('decisions.rising')}</h3>
@@ -294,7 +293,7 @@ function trendsCard(trends) {
                                 // Els tres últims, els que pugen, en color; els d'abans, apagats.
                                 const recent = index >= months.length - 3;
                                 return `<span class="w-2 rounded-t-lg ${recent ? '' : 'bg-slate-300 dark:bg-slate-600'}"
-                                              style="height: ${height.toFixed(0)}px${recent ? `; background-color: ${theme.series[1]}` : ''}"
+                                              style="height: ${height.toFixed(0)}px${recent ? `; background-color: ${seriesColor(1)}` : ''}"
                                               title="${escapeHtml(`${monthName(month.periode)}: ${formatCurrency(month.real)}`)}"></span>`;
                             }).join('')}
                         </div>

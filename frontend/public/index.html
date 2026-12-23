@@ -7,6 +7,9 @@
     <!-- Sense icona, el navegador demanava /favicon.ico a cada càrrega i rebia un 404. -->
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
 
+    <!-- El tema desat, abans de pintar: sense això, en fosc es veia un llampec blanc. -->
+    <script src="js/themeBoot.js"></script>
+
     <!-- CSS. layers.css fixa l'ordre de les capes de Tailwind 4 i hi posa els
          CSS propis (main, layout, components) i les icones: ha d'anar primer. -->
     <link rel="stylesheet" href="css/layers.css">
@@ -23,99 +26,136 @@
 <body>
     <div class="app-container">
         <!-- Al mòbil la barra lateral és un menú plegat que s'obre amb el botó
-             de la capçalera (mobileMenu.js); a partir de 768 px, sempre hi és. -->
+             «Més» de la barra de baix (mobileMenu.js); a partir de 768 px, sempre hi és. -->
         <nav class="sidebar" id="sidebar" aria-label="Menú" data-i18n-aria-label="header.menu">
             <button type="button" id="menu-close" class="menu-close" aria-label="Tancar el menú" data-i18n-aria-label="header.menu-close">
                 <span class="material-symbols-outlined">close</span>
             </button>
             <div class="sidebar-header">
-                <span class="material-symbols-outlined" style="font-size: 2rem; color: #818cf8;">account_balance_wallet</span>
+                <span class="sidebar-mark material-symbols-outlined" aria-hidden="true">account_balance_wallet</span>
                 <span class="sidebar-logo">Budget AI</span>
             </div>
-            <div class="nav-links flex-1 px-4 space-y-1">
-                <a class="nav-link flex items-center gap-3 px-4 py-3 rounded-3xl transition-colors" href="#" data-view="dashboard">
-                    <span class="material-symbols-outlined">dashboard</span>
-                    <span class="font-medium text-sm" data-i18n="nav.dashboard">Tauler</span>
-                </a>
-                <a class="nav-link flex items-center gap-3 px-4 py-3 rounded-3xl transition-colors" href="#" data-view="transactions">
-                    <span class="material-symbols-outlined">receipt_long</span>
-                    <span class="font-medium text-sm" data-i18n="nav.transactions">Moviments</span>
-                </a>
-                <a class="nav-link flex items-center gap-3 px-4 py-3 rounded-3xl transition-colors" href="#" data-view="categories">
-                    <span class="material-symbols-outlined">label</span>
-                    <span class="font-medium text-sm" data-i18n="nav.categories">Categories</span>
-                </a>
-                <a class="nav-link flex items-center gap-3 px-4 py-3 rounded-3xl transition-colors" href="#" data-view="accounts">
-                    <span class="material-symbols-outlined">account_balance_wallet</span>
-                    <span class="font-medium text-sm" data-i18n="nav.accounts">Comptes</span>
-                </a>
-                <a class="nav-link flex items-center gap-3 px-4 py-3 rounded-3xl transition-colors" href="#" data-view="budgets">
-                    <span class="material-symbols-outlined">pie_chart</span>
-                    <span class="font-medium text-sm" data-i18n="nav.budgets">Pressupost</span>
-                </a>
-                <a class="nav-link flex items-center gap-3 px-4 py-3 rounded-3xl transition-colors" href="#" data-view="goals">
-                    <span class="material-symbols-outlined">flag</span>
-                    <span class="font-medium text-sm" data-i18n="nav.goals">Objectius</span>
-                </a>
-                <a class="nav-link flex items-center gap-3 px-4 py-3 rounded-3xl transition-colors" href="#" data-view="debts">
-                    <span class="material-symbols-outlined">handshake</span>
-                    <span class="font-medium text-sm" data-i18n="nav.debts">Deutes</span>
-                </a>
-                <a class="nav-link flex items-center gap-3 px-4 py-3 rounded-3xl transition-colors" href="#" data-view="transfers">
-                    <span class="material-symbols-outlined">swap_horiz</span>
-                    <span class="font-medium text-sm" data-i18n="nav.transfers">Transferències</span>
-                </a>
-                <a class="nav-link flex items-center gap-3 px-4 py-3 rounded-3xl transition-colors" href="#" data-view="recurring">
-                    <span class="material-symbols-outlined">autorenew</span>
-                    <span class="font-medium text-sm" data-i18n="nav.recurring">Recurrents</span>
-                </a>
-                <a class="nav-link flex items-center gap-3 px-4 py-3 rounded-3xl transition-colors" href="#" data-view="analytics">
-                    <span class="material-symbols-outlined">insights</span>
-                    <span class="font-medium text-sm" data-i18n="nav.analytics">Anàlisi</span>
-                </a>
-                <a class="nav-link flex items-center gap-3 px-4 py-3 rounded-3xl transition-colors" href="#" data-view="assistant">
-                    <span class="material-symbols-outlined">forum</span>
-                    <span class="font-medium text-sm" data-i18n="nav.assistant">Assistent</span>
-                </a>
-                <a class="nav-link flex items-center gap-3 px-4 py-3 rounded-3xl transition-colors" href="#" data-view="settings">
-                    <span class="material-symbols-outlined">settings</span>
-                    <span class="font-medium text-sm" data-i18n="nav.settings">Configuració</span>
-                </a>
+            <div class="nav-links">
+                <div class="nav-group">
+                    <a class="nav-link" href="#dashboard" data-view="dashboard">
+                        <span class="material-symbols-outlined" aria-hidden="true">dashboard</span>
+                        <span data-i18n="nav.dashboard">Tauler</span>
+                    </a>
+                </div>
+                <div class="nav-group" role="group" aria-labelledby="nav-group-daily">
+                    <p class="nav-heading" id="nav-group-daily" data-i18n="nav.group-daily">Dia a dia</p>
+                    <a class="nav-link" href="#transactions" data-view="transactions">
+                        <span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>
+                        <span data-i18n="nav.transactions">Moviments</span>
+                    </a>
+                    <a class="nav-link" href="#upload" data-view="upload">
+                        <span class="material-symbols-outlined" aria-hidden="true">upload_file</span>
+                        <span data-i18n="nav.upload">Importar CSV</span>
+                    </a>
+                    <a class="nav-link" href="#accounts" data-view="accounts">
+                        <span class="material-symbols-outlined" aria-hidden="true">account_balance</span>
+                        <span data-i18n="nav.accounts">Comptes</span>
+                    </a>
+                    <a class="nav-link" href="#transfers" data-view="transfers">
+                        <span class="material-symbols-outlined" aria-hidden="true">swap_horiz</span>
+                        <span data-i18n="nav.transfers">Transferències</span>
+                    </a>
+                </div>
+                <div class="nav-group" role="group" aria-labelledby="nav-group-plan">
+                    <p class="nav-heading" id="nav-group-plan" data-i18n="nav.group-plan">Planificació</p>
+                    <a class="nav-link" href="#budgets" data-view="budgets">
+                        <span class="material-symbols-outlined" aria-hidden="true">pie_chart</span>
+                        <span data-i18n="nav.budgets">Pressupost</span>
+                    </a>
+                    <a class="nav-link" href="#recurring" data-view="recurring">
+                        <span class="material-symbols-outlined" aria-hidden="true">autorenew</span>
+                        <span data-i18n="nav.recurring">Recurrents</span>
+                    </a>
+                    <a class="nav-link" href="#goals" data-view="goals">
+                        <span class="material-symbols-outlined" aria-hidden="true">flag</span>
+                        <span data-i18n="nav.goals">Objectius</span>
+                    </a>
+                    <a class="nav-link" href="#debts" data-view="debts">
+                        <span class="material-symbols-outlined" aria-hidden="true">handshake</span>
+                        <span data-i18n="nav.debts">Deutes</span>
+                    </a>
+                </div>
+                <div class="nav-group" role="group" aria-labelledby="nav-group-insight">
+                    <p class="nav-heading" id="nav-group-insight" data-i18n="nav.group-insight">Consultar</p>
+                    <a class="nav-link" href="#analytics" data-view="analytics">
+                        <span class="material-symbols-outlined" aria-hidden="true">insights</span>
+                        <span data-i18n="nav.analytics">Anàlisi</span>
+                    </a>
+                    <a class="nav-link" href="#assistant" data-view="assistant">
+                        <span class="material-symbols-outlined" aria-hidden="true">forum</span>
+                        <span data-i18n="nav.assistant">Assistent</span>
+                    </a>
+                </div>
+                <div class="nav-group" role="group" aria-labelledby="nav-group-manage">
+                    <p class="nav-heading" id="nav-group-manage" data-i18n="nav.group-manage">Gestió</p>
+                    <a class="nav-link" href="#categories" data-view="categories">
+                        <span class="material-symbols-outlined" aria-hidden="true">label</span>
+                        <span data-i18n="nav.categories">Categories</span>
+                    </a>
+                    <a class="nav-link" href="#settings" data-view="settings">
+                        <span class="material-symbols-outlined" aria-hidden="true">settings</span>
+                        <span data-i18n="nav.settings">Configuració</span>
+                    </a>
+                </div>
             </div>
         </nav>
         <div class="menu-backdrop" id="menu-backdrop"></div>
 
         <!-- Main Content -->
         <main class="main-content" id="main">
-            <header class="top-bar flex justify-between items-center gap-2 px-3 md:px-6 py-4 bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700">
-                <button type="button" id="menu-open" class="menu-open text-slate-600 dark:text-slate-300" aria-label="Menú" data-i18n-aria-label="header.menu"
-                        aria-controls="sidebar" aria-expanded="false">
-                    <span class="material-symbols-outlined">menu</span>
-                </button>
-                <h2 class="page-title flex-1 min-w-0 truncate text-xl font-bold text-slate-800 dark:text-slate-100" id="page-title">Budget AI</h2>
+            <header class="top-bar">
+                <h1 class="page-title" id="page-title">Budget AI</h1>
 
-                <div class="flex items-center gap-2 md:gap-4">
-                    <button title="Importar CSV" data-i18n-title="nav.upload" class="nav-link flex items-center gap-2 rounded-2xl bg-primary py-2 px-4 text-white text-sm font-bold shadow-lg shadow-primary/20 hover:bg-primary/90 transition-all" data-view="upload">
-                        <span class="material-symbols-outlined text-lg">upload_file</span>
-                        <span class="top-bar-label" data-i18n="nav.upload">Importar CSV</span>
+                <div class="top-bar-actions">
+                    <!-- Al mòbil no hi és: importar ja és a la barra de baix. -->
+                    <a class="btn btn-outline top-bar-import" href="#upload" data-view="upload">
+                        <span class="material-symbols-outlined" aria-hidden="true">upload_file</span>
+                        <span data-i18n="nav.upload">Importar CSV</span>
+                    </a>
+                    <button type="button" id="theme-toggle" class="icon-btn" title="Canviar entre clar i fosc" data-i18n-title="header.theme-toggle">
+                        <span class="material-symbols-outlined theme-icon-dark" aria-hidden="true">dark_mode</span>
+                        <span class="material-symbols-outlined theme-icon-light" aria-hidden="true">light_mode</span>
                     </button>
-
-                    <div class="user-profile hidden-mobile cursor-pointer">
-                        <span class="material-symbols-outlined" style="font-size: 2rem; color: #6b7280;">account_circle</span>
-                    </div>
-
-                    <button id="logout-btn" title="Tancar la sessió" data-i18n-title="header.logout-title"
-                            class="flex items-center gap-2 rounded-2xl border border-slate-200 dark:border-slate-700 py-2 px-3 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
-                        <span class="material-symbols-outlined text-lg">logout</span>
-                        <span class="top-bar-label" data-i18n="header.logout">Sortir</span>
+                    <button type="button" id="logout-btn" class="icon-btn" title="Tancar la sessió" data-i18n-title="header.logout-title">
+                        <span class="material-symbols-outlined" aria-hidden="true">logout</span>
                     </button>
                 </div>
             </header>
 
-            <div id="main-content" class="content-area p-4 md:p-6">
+            <div id="main-content" class="content-area">
                 <!-- Dynamic Content Loaded Here -->
                 <div class="loading-spinner" data-i18n="common.loading">Carregant…</div>
             </div>
+
+            <!-- Al mòbil, el que es fa servir cada dia a tocar del polze; la
+                 resta de vistes, al menú que obre «Més». -->
+            <nav class="bottom-nav" aria-label="Accés ràpid" data-i18n-aria-label="header.quick-access">
+                <a class="bottom-link" href="#dashboard" data-view="dashboard">
+                    <span class="material-symbols-outlined" aria-hidden="true">dashboard</span>
+                    <span data-i18n="nav.dashboard">Tauler</span>
+                </a>
+                <a class="bottom-link" href="#transactions" data-view="transactions">
+                    <span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>
+                    <span data-i18n="nav.transactions">Moviments</span>
+                </a>
+                <a class="bottom-link" href="#upload" data-view="upload">
+                    <span class="material-symbols-outlined" aria-hidden="true">upload_file</span>
+                    <span data-i18n="header.import-short">Importar</span>
+                </a>
+                <a class="bottom-link" href="#budgets" data-view="budgets">
+                    <span class="material-symbols-outlined" aria-hidden="true">pie_chart</span>
+                    <span data-i18n="nav.budgets">Pressupost</span>
+                </a>
+                <button type="button" id="menu-open" class="bottom-link" aria-controls="sidebar" aria-expanded="false">
+                    <span class="material-symbols-outlined" aria-hidden="true">menu</span>
+                    <span data-i18n="header.more">Més</span>
+                </button>
+            </nav>
         </main>
     </div>
 

@@ -4,14 +4,13 @@ import { describeDevice } from '../../devices.js';
 
 export async function initSettings(container) {
     container.innerHTML = `
-        <div class="page-header mb-6">
-            <h2 class="text-2xl font-bold text-slate-800 dark:text-slate-100">${t('nav.settings')}</h2>
-            <p class="text-slate-500 dark:text-slate-400 text-sm mt-1">${t('settings.subtitle')}</p>
+        <div class="page-header">
+            <p class="page-subtitle">${t('settings.subtitle')}</p>
         </div>
         <div id="settings-loading" class="text-center py-8 text-slate-500 dark:text-slate-400">${t('common.loading')}</div>
         <div id="settings-content" class="grid grid-cols-1 lg:grid-cols-2 gap-6" style="display: none;">
             <!-- Perfil -->
-            <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 shadow-xs border">
+            <div class="bg-white dark:bg-slate-800 rounded-2xl p-6 shadow-xs border">
                 <div class="flex items-center gap-3 mb-4">
                     <span class="material-symbols-outlined text-primary">person</span>
                     <h3 class="text-lg font-semibold">${t('settings.profile')}</h3>
@@ -19,20 +18,20 @@ export async function initSettings(container) {
                 <div class="space-y-4">
                     <div>
                         <label class="block text-sm font-medium text-slate-700 mb-1" for="setting-name">${t('settings.name')}</label>
-                        <input type="text" id="setting-name" class="w-full px-3 py-2 border rounded-2xl">
+                        <input type="text" id="setting-name" class="form-control">
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-slate-700 mb-1" for="setting-email">${t('settings.email')}</label>
-                        <input type="email" id="setting-email" class="w-full px-3 py-2 border rounded-2xl">
+                        <input type="email" id="setting-email" class="form-control">
                     </div>
-                    <button id="save-profile-btn" class="bg-primary text-white px-4 py-2 rounded-2xl hover:bg-primary/90 text-sm">
+                    <button id="save-profile-btn" class="btn btn-outline">
                         ${t('settings.save-profile')}
                     </button>
                 </div>
             </div>
 
             <!-- Idioma -->
-            <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 shadow-xs border">
+            <div class="bg-white dark:bg-slate-800 rounded-2xl p-6 shadow-xs border">
                 <div class="flex items-center gap-3 mb-4">
                     <span class="material-symbols-outlined text-primary">translate</span>
                     <h3 class="text-lg font-semibold">${t('settings.language')}</h3>
@@ -41,7 +40,7 @@ export async function initSettings(container) {
                     <label class="block text-sm font-medium text-slate-700 mb-1" for="setting-language">${t('settings.language')}</label>
                     <!-- Cada idioma, amb el seu nom en aquell idioma: qui no entén
                          l'actual ha de poder trobar el seu. -->
-                    <select id="setting-language" class="w-full px-3 py-2 border rounded-2xl">
+                    <select id="setting-language" class="form-control">
                         ${LANGUAGES.map(language => `<option value="${language.code}" lang="${language.code}">${escapeHtml(language.name)}</option>`).join('')}
                     </select>
                     <p class="text-slate-500 dark:text-slate-400 text-sm mt-2">${t('settings.language-hint')}</p>
@@ -49,14 +48,14 @@ export async function initSettings(container) {
             </div>
 
             <!-- Moneda -->
-            <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 shadow-xs border">
+            <div class="bg-white dark:bg-slate-800 rounded-2xl p-6 shadow-xs border">
                 <div class="flex items-center gap-3 mb-4">
                     <span class="material-symbols-outlined text-primary">attach_money</span>
                     <h3 class="text-lg font-semibold">${t('settings.currency')}</h3>
                 </div>
                 <div>
                     <label class="block text-sm font-medium text-slate-700 mb-1" for="setting-currency">${t('settings.default-currency')}</label>
-                    <select id="setting-currency" class="w-full px-3 py-2 border rounded-2xl">
+                    <select id="setting-currency" class="form-control">
                         <option value="EUR">${t('settings.currency-eur')}</option>
                         <option value="USD">${t('settings.currency-usd')}</option>
                         <option value="GBP">${t('settings.currency-gbp')}</option>
@@ -65,7 +64,7 @@ export async function initSettings(container) {
             </div>
 
             <!-- Tema -->
-            <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 shadow-xs border">
+            <div class="bg-white dark:bg-slate-800 rounded-2xl p-6 shadow-xs border">
                 <div class="flex items-center gap-3 mb-4">
                     <span class="material-symbols-outlined text-primary">palette</span>
                     <h3 class="text-lg font-semibold">${t('settings.appearance')}</h3>
@@ -90,7 +89,7 @@ export async function initSettings(container) {
             </div>
 
             <!-- Notificacions -->
-            <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 shadow-xs border">
+            <div class="bg-white dark:bg-slate-800 rounded-2xl p-6 shadow-xs border">
                 <div class="flex items-center gap-3 mb-4">
                     <span class="material-symbols-outlined text-primary">notifications</span>
                     <h3 class="text-lg font-semibold">${t('settings.notifications')}</h3>
@@ -109,28 +108,28 @@ export async function initSettings(container) {
                         <input type="checkbox" id="notif-monthly" class="w-5 h-5 text-primary rounded-lg">
                     </label>
                 </div>
-                <button id="save-notifications-btn" class="mt-4 bg-primary text-white px-4 py-2 rounded-2xl hover:bg-primary/90 text-sm">
+                <button id="save-notifications-btn" class="mt-4 btn btn-outline">
                     ${t('settings.save-notifications')}
                 </button>
             </div>
 
             <!-- Desar-ho tot -->
-            <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 shadow-xs border lg:col-span-2">
-                <button id="save-all-btn" class="bg-green-700 text-white px-6 py-3 rounded-2xl hover:bg-green-800 font-medium">
+            <div class="bg-white dark:bg-slate-800 rounded-2xl p-6 shadow-xs border lg:col-span-2">
+                <button id="save-all-btn" class="btn btn-primary">
                     ${t('settings.save-all')}
                 </button>
                 <span id="save-status" class="ml-4 text-sm text-slate-500 dark:text-slate-400" role="status"></span>
             </div>
 
             <!-- Sessions obertes: sortir en tanca una de debò, i aquí es tanquen les altres. -->
-            <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 shadow-xs border lg:col-span-2">
+            <div class="bg-white dark:bg-slate-800 rounded-2xl p-6 shadow-xs border lg:col-span-2">
                 <div class="flex items-center gap-3 mb-2">
                     <span class="material-symbols-outlined text-primary">devices</span>
                     <h3 class="text-lg font-semibold">${t('settings.sessions')}</h3>
                 </div>
                 <p class="text-slate-500 dark:text-slate-400 text-sm mb-4">${t('settings.sessions-hint')}</p>
                 <ul id="sessions-list" class="divide-y mb-4"></ul>
-                <button id="close-other-sessions-btn" class="bg-primary text-white px-4 py-2 rounded-2xl hover:bg-primary/90 text-sm disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                <button id="close-other-sessions-btn" class="btn btn-outline" disabled>
                     ${t('settings.close-other-sessions')}
                 </button>
                 <span id="sessions-status" class="ml-4 text-sm text-slate-500 dark:text-slate-400" role="status"></span>

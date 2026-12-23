@@ -100,7 +100,7 @@ export async function initTransactions(container) {
             </div>
         </div>
 
-        <div id="semantic-search" class="card mb-4 p-6"></div>
+        <div id="semantic-search" class="card mb-4"></div>
 
         <div id="unmarked-transfers" class="card mb-4 p-4 hidden border-l-4 border-amber-400"></div>
         <div id="possible-repeats" class="card mb-4 p-4 hidden border-l-4 border-amber-400"></div>
@@ -109,11 +109,12 @@ export async function initTransactions(container) {
             <div class="card-header">
                 <h3 class="card-title">${t('transactions.list-title')}</h3>
                 <div class="card-header-actions">
-                    <button class="btn btn-sm btn-primary" id="add-transaction-btn" type="button">
+                    <button class="btn btn-primary" id="add-transaction-btn" type="button">
+                        <span class="material-symbols-outlined">add</span>
                         ${t('transactions.add-button')}
                     </button>
-                    <button class="btn btn-sm btn-outline" id="toggle-transaction-sort" type="button"></button>
-                    <button class="btn btn-sm btn-outline hidden" id="toggle-all-parts" type="button"></button>
+                    <button class="btn btn-outline" id="toggle-transaction-sort" type="button"></button>
+                    <button class="btn btn-outline hidden" id="toggle-all-parts" type="button"></button>
                     <span class="badge badge-secondary" id="transaction-count">0</span>
                 </div>
             </div>
@@ -140,7 +141,7 @@ export async function initTransactions(container) {
 
         <!-- Modal d'alta manual -->
         <div id="transaction-modal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 p-4">
-            <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 w-full max-w-md max-h-full overflow-y-auto">
+            <div class="bg-white dark:bg-slate-800 rounded-2xl p-6 w-full max-w-md max-h-full overflow-y-auto">
                 <h3 class="text-xl font-bold mb-1" id="transaction-modal-title">${t('transactions.add-title')}</h3>
                 <p class="text-sm text-gray-500 dark:text-slate-400 mb-4" id="transaction-modal-hint">${t('transactions.add-hint')}</p>
                 <form id="transaction-form" class="space-y-4">
@@ -865,30 +866,30 @@ function buildTransactionRow(transaction) {
             <td class="text-right font-bold ${style.classe}" style="white-space: nowrap;">
                 ${style.signe}${formatAmount(transaction.cost)}
             </td>
-            <td class="text-right" style="white-space: nowrap;">
+            <td class="row-actions" style="white-space: nowrap;">
                 ${canShare(transaction)
-                    ? `<button class="btn btn-sm btn-outline" data-action="share-transaction"
+                    ? `<button class="icon-btn" data-action="share-transaction"
                                data-id="${transaction.id}" title="${t('shared.share-title')}">
-                           <span class="material-symbols-outlined text-sm">group</span>
+                           <span class="material-symbols-outlined">group</span>
                        </button>`
                     : ''}
                 ${canRepay(transaction) && openSharedExpenseDebts([...debtsById.values()]).length > 0
-                    ? `<button class="btn btn-sm btn-outline" data-action="repay-shared"
+                    ? `<button class="icon-btn" data-action="repay-shared"
                                data-id="${transaction.id}" title="${t('shared.repay-button-title')}">
-                           <span class="material-symbols-outlined text-sm">call_received</span>
+                           <span class="material-symbols-outlined">call_received</span>
                        </button>`
                     : ''}
-                <button class="btn btn-sm btn-outline" data-action="split-transaction"
+                <button class="icon-btn" data-action="split-transaction"
                         data-id="${transaction.id}" title="${t('transactions.split-title')}">
-                    <span class="material-symbols-outlined text-sm">call_split</span>
+                    <span class="material-symbols-outlined">call_split</span>
                 </button>
-                <button class="btn btn-sm btn-outline" data-action="edit-transaction"
+                <button class="icon-btn" data-action="edit-transaction"
                         data-id="${transaction.id}" title="${t('transactions.edit-row')}">
-                    <span class="material-symbols-outlined text-sm">edit</span>
+                    <span class="material-symbols-outlined">edit</span>
                 </button>
-                <button class="btn btn-sm btn-outline" data-action="delete-transaction"
+                <button class="icon-btn icon-btn-danger" data-action="delete-transaction"
                         data-id="${transaction.id}" title="${t('transactions.delete-row')}">
-                    <span class="material-symbols-outlined text-sm">delete</span>
+                    <span class="material-symbols-outlined">delete</span>
                 </button>
             </td>
         </tr>

@@ -50,7 +50,7 @@ export function setUpPossibleRepeats(container, { onDeleted }) {
     let expanded = false;
 
     const transactionCard = (transaction) => `
-        <div class="flex items-start justify-between gap-2 rounded-2xl border border-slate-200 dark:border-slate-700 p-3">
+        <div class="flex items-start justify-between gap-2 rounded-xl border border-slate-200 dark:border-slate-700 p-3">
             <div class="min-w-0 text-sm">
                 <div class="font-medium break-words">${escapeHtml(transaction.descripcio)}</div>
                 <div class="text-xs text-slate-500 dark:text-slate-400">

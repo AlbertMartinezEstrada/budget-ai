@@ -28,11 +28,12 @@ build: los ficheros de `frontend/public/` se sirven tal cual.
 
 ```
 public/
-  index.html          esqueleto: barra lateral, cabecera, <main id="main-content">
+  index.html          esqueleto: menú, cabecera, <main id="main-content">
   css/                estilos propios (main, layout, components)
   js/
     api.js            TODA la comunicación con el backend
     app.js            arranque, routing y navegación
+    theme.js          tema claro, oscuro o el del sistema
     features/
       dashboard/  transactions/  upload/  accounts/  budgets/
       categories/  goals/  debts/  transfers/  recurring/  analytics/

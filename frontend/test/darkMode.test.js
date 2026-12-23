@@ -101,20 +101,54 @@ test('els camps i les taules agafen els colors del tema, no un blanc fix', () =>
     assert.match(darkBlock, /color-scheme: dark/);
 });
 
-test('la barra lateral, fosca en tots dos temes, no fa servir colors de text per a fons clar', () => {
-    // En clar, els enllaços eren text-slate-600 i el logotip indi 600 sobre el
-    // gray-800 de la barra: menys de 2.5:1, no es llegien.
-    const html = read('index.html');
-    const sidebar = html.slice(html.indexOf('<nav class="sidebar">'), html.indexOf('<main'));
-    assert.deepEqual(sidebar.match(/\btext-(slate|gray)-(500|600|700|800|900)\b|\btext-primary\b|#4f46e5/g), null);
+/** Les variables de color d'un tema: les de :root, i a sobre les de html.dark si és el fosc. */
+function themeColors(dark) {
+    const main = read('css/main.css');
+    const blocks = [main.match(/:root \{([^}]*)\}/)[1], ...(dark ? [main.match(/html\.dark \{([^}]*)\}/)[1]] : [])];
+    return new Map(blocks.flatMap(block => [...block.matchAll(/(--[\w-]+):\s*(#[0-9a-f]{6})\b/gi)].map(match => [match[1], match[2]])));
+}
 
-    const app = fs.readFileSync(path.join(publicDir, 'js', 'app.js'), 'utf8');
-    assert.match(app, /classList\.toggle\('active', link\.dataset\.view === view\)/);
+function contrast(first, second) {
+    const luminance = (hex) => {
+        const [red, green, blue] = [1, 3, 5].map(index => {
+            const value = parseInt(hex.slice(index, index + 2), 16) / 255;
+            return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+    };
+    const [lighter, darker] = [luminance(first), luminance(second)].sort((left, right) => right - left);
+    return (lighter + 0.05) / (darker + 0.05);
+}
+
+test('la navegació i els textos fixos es llegeixen en tots dos temes', () => {
+    // La barra lateral segueix el tema: els seus colors són variables, i aquí
+    // es mesuren les parelles que fan servir el menú, la capçalera i les vistes.
+    const pairs = [
+        ['--text-main', '--bg-sidebar'], ['--text-secondary', '--bg-sidebar'], ['--text-main', '--bg-hover'],
+        ['--accent-text', '--accent-soft'], ['--accent-text', '--bg-surface'], ['--accent-text', '--bg-content'],
+        ['--text-secondary', '--bg-surface'], ['--text-secondary', '--bg-content'], ['--text-secondary', '--bg-subtle']
+    ];
+    const weak = [];
+    for (const dark of [false, true]) {
+        const colors = themeColors(dark);
+        for (const [text, background] of pairs) {
+            assert.ok(colors.has(text) && colors.has(background), `falta ${text} o ${background}`);
+            const ratio = contrast(colors.get(text), colors.get(background));
+            if (ratio < 4.5) weak.push(`${text} sobre ${background} (${dark ? 'fosc' : 'clar'}): ${ratio.toFixed(2)}`);
+        }
+    }
+    assert.deepEqual(weak, []);
+});
+
+test('la barra lateral fa servir les variables del tema, no colors fixos', () => {
+    const html = read('index.html');
+    const sidebar = html.slice(html.indexOf('<nav class="sidebar"'), html.indexOf('<main'));
+    assert.ok(sidebar.length > 500, 'no s\'ha trobat la barra lateral');
+    assert.deepEqual(sidebar.match(/\btext-(slate|gray)-\d+\b|\btext-primary\b|#[0-9a-f]{6}/g), null);
 
     const layout = read('css/layout.css');
     for (const rule of ['.sidebar-logo', '.sidebar .nav-link', '.sidebar .nav-link.active']) {
         const block = layout.match(new RegExp(`${rule.replace(/\./g, '\\.')} \\{[^}]*\\}`))[0];
-        assert.doesNotMatch(block, /var\(--primary-color\)/, `${rule} amb el color primari no es llegeix sobre la barra`);
-        assert.match(block, /color: #/, `${rule} ha de dur el seu color`);
+        assert.match(block, /(?<![\w-])color: var\(--/, `${rule} ha d'agafar el color del tema`);
     }
 });

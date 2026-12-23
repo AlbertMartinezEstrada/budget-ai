@@ -25,6 +25,7 @@ public/
   js/
     api.js            TODA la comunicación con el backend
     app.js            arranque, sesión, routing por hash, navegación
+    theme.js          claro, oscuro o el del sistema (themeBoot.js lo pone antes de pintar)
     features/<vista>/ una carpeta por vista, con init<Vista>(container)
 test/                 tests con el ejecutor integrado de Node
 ```
@@ -33,7 +34,7 @@ test/                 tests con el ejecutor integrado de Node
 
 ```bash
 npm ci                 # instalar exactamente las versiones del lockfile
-npm test               # 143 tests (hace falta npm ci antes: compilan Tailwind)
+npm test               # 148 tests (hace falta npm ci antes: compilan Tailwind)
 npm run build:assets   # regenerar tailwind.css, las fuentes y Chart.js de public/vendor
 npm run test:navegador # todas las vistas en Chromium; solo contra una base de datos de prueba
 ```
@@ -55,7 +56,13 @@ funciona en Node 18 pero falla desde Node 20.
 2. Impórtala en `app.js` y añádela **al `switch` y a la constante `VIEWS`**. Si
    falta en `VIEWS`, el routing por hash la ignora en silencio; hay un test que
    lo comprueba.
-3. Añade el enlace en `index.html` con `data-view="<nombre>"`.
+3. Añade el enlace en `index.html`, en su grupo del menú, con
+   `href="#<nombre>" data-view="<nombre>"`. `test/theme.test.js` falla si una
+   vista no sale en el menú.
+4. **No repitas el nombre de la vista con un `<h2>`**: lo pone la cabecera
+   (`#page-title`), sacado del enlace del menú. La vista empieza con un
+   `.page-header`: qué se hace ahí (`.page-subtitle`) y sus botones
+   (`.page-actions`).
 
 Cada vista escribe su HTML en `#main-content` y engancha sus propios listeners.
 No hay estado compartido: se monta de cero cada vez.
@@ -66,8 +73,9 @@ año y enseguida el mes lanzaba dos, y si la primera respondía después salían
 cifras de otro mes sin avisar.
 
 **Todo tiene que caber en el móvil.** Por debajo de 768 px (el `md` de Tailwind)
-la barra lateral es un menú plegado que abre el botón de la cabecera
-(`js/mobileMenu.js`, `css/layout.css`). La prueba de navegador recorre todas las
+la barra lateral es un menú plegado, y abajo hay una barra (`.bottom-nav`) con
+lo de cada día y «Més», que abre ese menú (`js/mobileMenu.js`,
+`css/layout.css`). La prueba de navegador recorre todas las
 vistas y sus formularios a 390 px y falla si algo queda fuera de la pantalla:
 
 - Las filas de botones o de campos llevan `flex-wrap`.
@@ -163,10 +171,28 @@ devuelve a esa pantalla automáticamente.
   una vista pone su propio `dark:`, manda la vista. `test/darkMode.test.js` falla si la app usa
   una clase clara de esas que no está traducida: añádela ahí.
 
-La barra lateral es oscura en los dos temas (`--bg-sidebar`), así que el logo y
-los enlaces llevan sus colores en `layout.css`, pensados para fondo oscuro, y el
-enlace activo se marca con la clase `active`. No le pongas clases de texto del
-contenido (`text-slate-600`, `text-primary`): en claro no se leían.
+**La barra lateral sigue el tema**: clara en claro y oscura en oscuro. Hasta
+diciembre de 2026 era oscura en los dos. Ella, la cabecera y la barra de abajo
+usan solo las variables de `main.css`, y el enlace activo se marca con la clase
+`active`. `test/darkMode.test.js` mide el contraste de esas variables en los dos
+temas.
+
+**El tema se guarda en los ajustes del backend** y se cambia en Configuración o
+con el botón de la cabecera (`js/theme.js`). También se recuerda en
+`localStorage`, para que `js/themeBoot.js` lo ponga antes de pintar: si no, en
+oscuro cada carga daba un destello blanco y la pantalla de entrada salía siempre
+clara. Al cambiar de claro a oscuro sale el evento `themeChanged`: quien pinte
+en un `<canvas>` (Chart.js) tiene que repintar. Para un color de serie en un
+`style="…"`, `seriesColor(índice)` lleva los dos temas dentro y no hace falta.
+
+**Los componentes comunes ya existen: no los montes con clases sueltas.**
+`.btn` con `.btn-primary` (uno por pantalla: la acción principal), `.btn-outline`
+y `.btn-sm`; `.icon-btn` para un botón que es solo un icono (con `title`), y
+`.icon-btn-danger` para borrar; `.form-control` para campos y desplegables;
+`.empty-state` para una lista vacía. Los botones y campos van con el radio
+`rounded-xl` y las tarjetas con `rounded-2xl`. El color de la marca es uno,
+`--primary-color`, igual que `--color-primary` de Tailwind; como texto o icono,
+`--accent-text`, que cambia con el tema.
 
 **En claro, los colores de texto son los tonos que se leen sobre blanco**
 (4.5:1, WCAG AA): grises desde el 500 (`text-slate-500`, nunca el 400), y los
