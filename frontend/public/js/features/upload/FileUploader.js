@@ -1,6 +1,6 @@
 import {
     uploadCsv, confirmTransactions, getCategories, getAccounts, getDebts, getPeople,
-    getImportRules, createImportRule, deleteImportRule, formatCurrency, escapeHtml
+    getImportRules, createImportRule, deleteImportRule, closeBankReview, formatCurrency, escapeHtml
 } from '../../api.js';
 import { categoryOptions, leafCategories } from '../../categoryOptions.js';
 import { counterpartOptions, transferCounts } from '../../transfers.js';
@@ -12,6 +12,7 @@ import { debtDisplayName, suggestedDebtCategory } from '../../debtLinks.js';
 import { receiptLabel } from '../../debtReceipts.js';
 import { t, formatDate, formatList } from '../../i18n.js';
 import { submitOnce } from '../../submitOnce.js';
+import { setUpBankConnections } from './BankConnections.js';
 
 /**
  * Ingrés o despesa.
@@ -30,6 +31,8 @@ const typeOf = (transaction) => TYPES[transaction.type] ? transaction.type : 'EX
 
 export async function initUpload(container) {
     container.innerHTML = `
+        <div id="bank-connections"></div>
+
         <div class="card mb-4">
             <div class="card-header">
                 <h3 class="card-title">${t('upload.title')}</h3>
@@ -93,6 +96,7 @@ export async function initUpload(container) {
                     <button id="select-none" class="btn btn-outline btn-sm" type="button">${t('upload.select-none')}</button>
                 </div>
             </div>
+            <p id="review-bank-hint" class="px-3 pb-2 text-sm text-muted hidden">${t('banks.review-hint')}</p>
             <p id="review-summary" class="px-3 pb-2 text-sm text-gray-500"></p>
 
             <div class="table-responsive max-h-96 overflow-y-auto">
@@ -126,6 +130,8 @@ export async function initUpload(container) {
     const cancelButton = document.getElementById('cancel-review');
 
     let currentReviewData = [];
+    // Si es revisen línies d'un banc connectat: de quin compte del banc i fins a quina.
+    let bankReview = null;
     let categoriesList = [];
     let debts = [];
 
@@ -500,6 +506,31 @@ export async function initUpload(container) {
         }
     });
 
+    /** @param bank el compte del banc i l'última línia, si no ve d'un fitxer */
+    function openReview(data, bank = null) {
+        bankReview = bank;
+        currentReviewData = data.map(transaction => ({
+            ...transaction,
+            inclos: !transaction.traspas_registrat && !transaction.possible_repetit
+                && !transaction.moneda_extracte
+        }));
+        // Les línies d'un banc ja tenen el seu compte.
+        document.getElementById('upload-account').disabled = bank !== null;
+        document.getElementById('review-bank-hint').classList.toggle('hidden', bank === null);
+        document.getElementById('review-search').value = '';
+        renderReviewTable();
+        reviewSection.classList.remove('hidden');
+    }
+
+    function closeReview() {
+        reviewSection.classList.add('hidden');
+        currentReviewData = [];
+        bankReview = null;
+        reviewBody.innerHTML = '';
+        document.getElementById('upload-account').disabled = false;
+        document.getElementById('review-search').value = '';
+    }
+
     uploadButton.addEventListener('click', async () => {
         const file = fileInput.files[0];
         if (!file) return;
@@ -525,14 +556,7 @@ export async function initUpload(container) {
                 // traspàs ja desat: tornar-la a importar mouria el saldo dues vegades.
                 // I menys el que sembla que ja hi és, apuntat a mà abans d'importar.
                 // El que és en una altra moneda tampoc: 50 $ entrarien com a 50 €.
-                currentReviewData = result.data.map(transaction => ({
-                    ...transaction,
-                    inclos: !transaction.traspas_registrat && !transaction.possible_repetit
-                        && !transaction.moneda_extracte
-                }));
-                document.getElementById('review-search').value = '';
-                renderReviewTable();
-                reviewSection.classList.remove('hidden');
+                openReview(result.data);
                 statusDiv.textContent = t('upload.analysis-done');
                 statusDiv.classList.add('text-success');
             } else {
@@ -784,10 +808,11 @@ export async function initUpload(container) {
             ...(hidden > 0 ? [t('upload.summary-hidden', { count: hidden })] : [])
         ].join(' · ');
 
-        confirmButton.textContent = chosen.length === currentReviewData.length
-            ? t('upload.confirm-all')
-            : t('upload.confirm-count', { count: chosen.length });
-        confirmButton.disabled = chosen.length === 0;
+        // D'un banc es pot no voler res: queda revisat i no torna a sortir.
+        confirmButton.textContent = chosen.length === 0 && bankReview ? t('banks.discard-all')
+            : chosen.length === currentReviewData.length ? t('upload.confirm-all')
+                : t('upload.confirm-count', { count: chosen.length });
+        confirmButton.disabled = chosen.length === 0 && !bankReview;
     }
 
     /**
@@ -902,7 +927,7 @@ export async function initUpload(container) {
                 ...(transaction.traspas_registrat ? { compte_contrapart_id: -1 } : {})
             }));
 
-        if (confirmedData.length === 0) {
+        if (confirmedData.length === 0 && !bankReview) {
             statusDiv.textContent = t('upload.nothing-selected');
             statusDiv.classList.remove('hidden');
             return;
@@ -939,19 +964,22 @@ export async function initUpload(container) {
 
         confirmButton.disabled = true;
         statusDiv.textContent = t('common.saving');
+        statusDiv.classList.remove('hidden');
 
         try {
             const discarded = currentReviewData.length - confirmedData.length;
-            const result = await confirmTransactions(confirmedData);
+            const result = confirmedData.length > 0
+                ? await confirmTransactions(confirmedData) : { message: t('banks.nothing-saved') };
+            if (bankReview) {
+                await closeBankReview(bankReview.id, bankReview.lastLineId);
+                await banks.reload();
+            }
             await reloadDebts();
             // Els descartats es diuen explícitament: si no, veure menys
             // moviments dels que tenia el fitxer sembla que se n'hagin perdut.
             statusDiv.textContent = t('upload.saved', { message: result.message || t('upload.saved-default') })
                 + (discarded > 0 ? ' ' + t('upload.discarded', { count: discarded }) : '');
-            reviewSection.classList.add('hidden');
-            currentReviewData = [];
-            reviewBody.innerHTML = '';
-            document.getElementById('review-search').value = '';
+            closeReview();
             fileInput.value = '';
             uploadButton.disabled = true;
             setTimeout(() => {
@@ -966,14 +994,22 @@ export async function initUpload(container) {
     });
 
     cancelButton.addEventListener('click', () => {
-        reviewSection.classList.add('hidden');
-        currentReviewData = [];
-        reviewBody.innerHTML = '';
-        document.getElementById('review-search').value = '';
+        closeReview();
         statusDiv.textContent = t('upload.cancelled');
         statusDiv.classList.remove('hidden');
         confirmButton.disabled = false;
         uploadButton.disabled = !fileInput.files.length;
+    });
+
+    const banks = await setUpBankConnections(document.getElementById('bank-connections'), {
+        accounts,
+        onReview: (review, id) => {
+            const accountSelect = document.getElementById('upload-account');
+            accountSelect.value = String(review.account_id);
+            openReview(review.data, { id, lastLineId: review.fins_a });
+            statusDiv.classList.add('hidden');
+            reviewSection.scrollIntoView({ block: 'start' });
+        }
     });
 
     // Arrossegar i deixar anar: la zona ho anunciava però no estava implementat.

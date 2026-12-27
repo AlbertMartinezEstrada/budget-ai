@@ -21,6 +21,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 
 /**
  * Moviments que podrien estar desats dues vegades.
@@ -70,20 +71,35 @@ public class RepeatedTransactionService {
      * @param hashesInFile els de totes les línies del fitxer, també les que ja
      *                     s'havien importat: el moviment desat que en surt ja té
      *                     la seva línia i no pot ser la repetició d'una altra
+     * @param fromConnection les de la connexió amb el banc s'assemblen a una d'importada encara
+     *                     que canviï el text i ballin uns dies: el mateix pagament ve escrit
+     *                     diferent al CSV, i ActivoBank envia primer l'autorització de la
+     *                     targeta i dies després el càrrec, amb un altre text
      */
-    public void prepareForReview(List<Transaction> incoming, Account importAccount, Collection<String> hashesInFile) {
+    public void prepareForReview(List<Transaction> incoming, Account importAccount, Collection<String> hashesInFile,
+                                 boolean fromConnection) {
         if (importAccount == null || importAccount.getId() == null) return;
         List<LocalDate> dates = incoming.stream().map(Transaction::getDate).filter(Objects::nonNull).sorted().toList();
         if (dates.isEmpty()) return;
 
         List<Transaction> unmatched = new ArrayList<>(transactionRepository.findByAccountBetween(
                 importAccount.getId(), dates.getFirst().minusDays(MATCHING_DAYS), dates.getLast().plusDays(MATCHING_DAYS)));
-        unmatched.removeIf(stored -> !isManual(stored) && hashesInFile.contains(stored.getVerificationHash()));
+        List<Transaction> alsoInStatement = unmatched.stream()
+                .filter(stored -> !isManual(stored) && hashesInFile.contains(stored.getVerificationHash())).toList();
+        unmatched.removeAll(alsoInStatement);
 
         for (Transaction line : incoming) {
             // L'altra pota d'un traspàs ja té la seva explicació.
             if (line.getRegisteredTransferId() != null) continue;
             Optional<Transaction> stored = closest(line, unmatched);
+            if (stored.isEmpty() && fromConnection) {
+                // No se sap si el banc deixa d'enviar l'autorització quan arriba el càrrec:
+                // encara que hi siguin totes dues, amb un altre text s'ha de preguntar.
+                stored = Stream.concat(unmatched.stream().filter(candidate -> sameAmountNearby(line, candidate)),
+                                alsoInStatement.stream().filter(candidate -> maybeSamePayment(line, candidate)))
+                        .min(Comparator.comparingLong((Transaction candidate) -> daysBetween(line, candidate))
+                                .thenComparing(Transaction::getId));
+            }
             if (stored.isEmpty()) continue;
             unmatched.remove(stored.get());
             line.setPossibleRepeat(PossibleRepeat.of(stored.get()));
@@ -136,8 +152,7 @@ public class RepeatedTransactionService {
 
     /** El compte no es mira aquí: qui crida ja només compara els d'un mateix compte. */
     private static boolean looksTheSame(Transaction first, Transaction second) {
-        if (!isComparable(first) || !isComparable(second)) return false;
-        if (!first.getType().equals(second.getType()) || first.getAmount().compareTo(second.getAmount()) != 0) return false;
+        if (!sameTypeAndAmount(first, second)) return false;
 
         // Un a mà i l'altre del banc: el text no s'assembla mai («Sopar» i
         // «TPV 0231 CA LA MARIA»), i la data pot ballar uns dies.
@@ -151,6 +166,21 @@ public class RepeatedTransactionService {
         boolean knownCompany = !Transaction.UNKNOWN_COMPANY.equals(first.getEmpresa());
         return !sameImport(first, second)
                 && ((sameCompany && knownCompany) || equalText(first.getOriginalConcept(), second.getOriginalConcept()));
+    }
+
+    private static boolean sameTypeAndAmount(Transaction first, Transaction second) {
+        return isComparable(first) && isComparable(second)
+                && first.getType().equals(second.getType()) && first.getAmount().compareTo(second.getAmount()) == 0;
+    }
+
+    private static boolean sameAmountNearby(Transaction first, Transaction second) {
+        return sameTypeAndAmount(first, second) && daysBetween(first, second) <= MATCHING_DAYS;
+    }
+
+    /** L'autorització d'una targeta i el seu càrrec: el mateix import, dies propers i un altre text. */
+    public static boolean maybeSamePayment(Transaction first, Transaction second) {
+        return sameAmountNearby(first, second)
+                && !equalText(first.getOriginalConcept(), second.getOriginalConcept());
     }
 
     private static boolean isComparable(Transaction transaction) {

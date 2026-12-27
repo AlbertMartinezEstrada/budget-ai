@@ -232,6 +232,38 @@ importe que ella dijera.
 
 Sin `GEMINI_API_KEY`, la importación funciona igual pero sin clasificar.
 
+## Los bancos conectados
+
+Los movimientos también pueden llegar solos, con [Enable Banking](BANCOS.md):
+
+```
+BankSyncService ──► EnableBankingClient ──► BankStatementReader ──► lo mismo que un CSV
+(cada 8 h o a mano)  (token firmado con      (líneas, con hash)      (IA, reglas, repetidos)
+                      la clave de secrets/)                                  │
+                                              claro ──► se guarda y mueve el saldo
+                                              dudoso ──► bank_lines PENDING ──► Revisar
+```
+
+Tres tablas: `bank_connections` (el permiso y cuándo caduca), `bank_accounts` (a
+qué cuenta de la aplicación va cada una y desde qué día) y `bank_lines` (cada
+línea vista y qué se hizo con ella).
+
+**Autorizar** es una ida y vuelta: `POST /bank-connections` da la dirección del
+banco con un `state` de un solo uso, y `POST /bank-connections/finish` cambia el
+código por la sesión. Enable Banking solo admite direcciones de vuelta con
+`https`, que en casa no hay: el usuario copia la dirección y la pega. En un
+servidor, `app.js` la reconoce al cargar y termina sola. El banco siempre devuelve
+el mismo identificador de cuenta, así que renovar el permiso conserva la cuenta y
+lo que ya se había visto.
+
+**Cada consulta mira diez días atrás**, porque un cargo puede llegar tarde con
+fecha antigua. Las líneas ya vistas se reconocen por el hash. Las que el banco deja
+de enviar se olvidan: era una autorización que ha pasado a ser un cargo.
+
+Gemini se llama **fuera** de la transacción (puede tardar dos minutos); guardar los
+movimientos, mover el saldo y apuntar las líneas va en una sola. Si falla, todo
+queda por revisar.
+
 ## El asistente
 
 `POST /asistente` contesta preguntas sobre los gastos («¿cuánto gasté en
@@ -1238,10 +1270,11 @@ Todo requiere sesión salvo `/auth/login` y `/auth/logout`.
 
 ## El esquema
 
-Quince tablas. `accounts`, `transactions`, `transaction_parts`, `categories`,
+Dieciocho tablas. `accounts`, `transactions`, `transaction_parts`, `categories`,
 `companies`, `budgets`, `financial_goals`, `recurring_transactions`,
 `transfers`, `settings`, `monthly_income`, `import_rules`, `debts`,
-`debt_removed_receipts` y `sessions`.
+`debt_removed_receipts`, `sessions`, `bank_connections`, `bank_accounts` y
+`bank_lines`.
 
 `ddl-auto` está en **`validate`**: Hibernate comprueba al arrancar que las
 tablas cuadren con las entidades y falla si no. No genera ni modifica nada.

@@ -91,7 +91,7 @@ class RepeatedTransactionServiceTest {
         Transaction charge = line("32.50", FRIDAY.plusDays(2), "TPV 0231 RESTAURACIO");
         Transaction later = line("32.50", FRIDAY.plusDays(9), "TPV 0231 RESTAURACIO");
 
-        service.prepareForReview(List.of(charge, later), principal, Set.of());
+        service.prepareForReview(List.of(charge, later), principal, Set.of(), false);
 
         assertThat(charge.getPossibleRepeat().id()).isEqualTo(dinner.getId());
         assertThat(charge.getPossibleRepeat().description()).isEqualTo("Ca la Maria");
@@ -109,7 +109,7 @@ class RepeatedTransactionServiceTest {
         refund.setType("INCOME");
         Transaction other = line("1.60", FRIDAY, "FORN");
 
-        service.prepareForReview(List.of(refund, other, first, second), principal, Set.of());
+        service.prepareForReview(List.of(refund, other, first, second), principal, Set.of(), false);
 
         assertThat(first.getPossibleRepeat()).isNotNull();
         assertThat(List.of(second, refund, other)).allMatch(line -> line.getPossibleRepeat() == null);
@@ -121,13 +121,13 @@ class RepeatedTransactionServiceTest {
         Transaction ticket = imported("2.55", FRIDAY, "Metro", "TMB METRO", FIRST_IMPORT);
         stored(ticket);
         Transaction sameLineElsewhere = line("2.55", FRIDAY, "tmb metro");
-        service.prepareForReview(List.of(sameLineElsewhere), principal, Set.of("un-altre-hash"));
+        service.prepareForReview(List.of(sameLineElsewhere), principal, Set.of("un-altre-hash"), false);
         assertThat(sameLineElsewhere.getPossibleRepeat().id()).isEqualTo(ticket.getId());
         assertThat(sameLineElsewhere.getPossibleRepeat().manual()).isFalse();
 
         // El fitxer ja porta la línia del bitllet desat: aquesta n'és un altre.
         Transaction newTicket = line("2.55", FRIDAY, "TMB METRO");
-        service.prepareForReview(List.of(newTicket), principal, Set.of(ticket.getVerificationHash()));
+        service.prepareForReview(List.of(newTicket), principal, Set.of(ticket.getVerificationHash()), false);
         assertThat(newTicket.getPossibleRepeat()).isNull();
     }
 
@@ -137,14 +137,14 @@ class RepeatedTransactionServiceTest {
         stored(manual("100.00", FRIDAY, "Revolut"));
         Transaction arrival = line("100.00", FRIDAY, "TRANSFERENCIA");
         arrival.setRegisteredTransferId(9L);
-        service.prepareForReview(List.of(arrival), principal, Set.of());
+        service.prepareForReview(List.of(arrival), principal, Set.of(), false);
         assertThat(arrival.getPossibleRepeat()).isNull();
     }
 
     @Test
     @DisplayName("Sense compte no es compara amb res")
     void nothingIsComparedWithoutAnAccount() {
-        service.prepareForReview(List.of(line("1.00", FRIDAY, "FORN")), null, Set.of());
+        service.prepareForReview(List.of(line("1.00", FRIDAY, "FORN")), null, Set.of(), false);
         verifyNoInteractions(transactionRepository);
     }
 

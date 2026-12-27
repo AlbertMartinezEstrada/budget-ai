@@ -10,6 +10,9 @@ transferencias y gastos recurrentes.
 
 _Los datos de la demo son inventados._
 
+Opcionalmente, **los movimientos llegan solos** desde tus bancos, sin bajar
+extractos ([BANCOS.md](BANCOS.md)).
+
 Con una clave de Gemini, además:
 
 - **Clasifica** los movimientos importados y marca los que duda.
@@ -22,8 +25,9 @@ Con una clave de Gemini, además:
 - Se puede consultar **desde Claude Desktop** ([MCP.md](MCP.md)).
 
 Lo que hace falta para cada cosa se envía a Google: los textos de los movimientos,
-los de los PDF que subas y tus preguntas. Sin clave, nada sale de tu ordenador y el
-resto de la aplicación funciona igual.
+los de los PDF que subas y tus preguntas. Sin clave y sin
+bancos conectados, nada sale de tu ordenador y el resto de la aplicación
+funciona igual.
 
 Aplicación de **un solo usuario**: toda la API está detrás de un inicio de
 sesión, pero no hay separación de datos entre usuarios.
@@ -125,6 +129,7 @@ de verdad. Necesita Docker y `GEMINI_API_KEY` en el entorno, y gasta tokens.
 | [AGENTS.md](AGENTS.md) | Contexto y reglas del proyecto para asistentes de IA |
 | [ARQUITECTURA.md](ARQUITECTURA.md) | Cómo funciona todo por dentro |
 | [AUTENTICACION.md](AUTENTICACION.md) | El inicio de sesión, configuración y limitaciones |
+| [BANCOS.md](BANCOS.md) | Conectar los bancos para que los movimientos lleguen solos |
 | [MCP.md](MCP.md) | Consultar los gastos desde Claude Desktop |
 | [LIFERAY.md](LIFERAY.md) | Preguntar al asistente desde otra web, como un widget de Liferay |
 | [DESPLIEGUE.md](DESPLIEGUE.md) | Ponerla en un servidor con HTTPS, y las copias cifradas |

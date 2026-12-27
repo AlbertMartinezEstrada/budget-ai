@@ -8,6 +8,25 @@
 - `POST /upload-csv` - Sube un CSV del banco para clasificar
 - `POST /confirm-upload` - Confirma y guarda transacciones revisadas
 
+### Bancos conectados (`/bank-connections`)
+
+- `GET /bank-connections` - `configurat` (si hay clave) y `connexions`, cada una con
+  `id`, `banc`, `pais`, `valid_fins`, `caducada` y `comptes` (`id`, `nom`, `iban_final`,
+  `moneda`, `account_id`, `des_de`, `actualitzat`, `error`, `per_revisar`).
+  `error`: `LIMIT`, `EXPIRED`, `FAILED` o `null`
+- `GET /bank-connections/banks?country=ES` - Bancos del país: `nom` y `proves` (en pruebas)
+- `POST /bank-connections` - `{banc, pais}`. Devuelve la `url` donde autorizarlo; también renueva
+- `POST /bank-connections/finish` - `{code, state}` de la dirección de vuelta
+- `PUT /bank-connections/accounts/{id}` - `{account_id, des_de}`. Un `account_id` negativo la
+  desvincula; sin `des_de`, desde hoy. **409** si esa cuenta ya recibe otra
+- `POST /bank-connections/accounts/{id}/sync` - Consulta ahora: `saved`, `per_revisar`, `message`.
+  **409** si el banco no responde o no admite más consultas
+- `GET /bank-connections/accounts/{id}/review` - `data`, con las mismas filas que `/upload-csv`,
+  y `fins_a`. Se guardan con `/confirm-upload`
+- `POST /bank-connections/accounts/{id}/reviewed` - `{fins_a}`. Lo no guardado hasta esa línea se
+  descarta
+- `DELETE /bank-connections/{id}` - Desconecta. Los movimientos guardados se quedan
+
 ### Categorías y Empresas
 - `GET /categories` - Lista todas las categorías
 - `GET /categories/{id}` - Obtiene una categoría
