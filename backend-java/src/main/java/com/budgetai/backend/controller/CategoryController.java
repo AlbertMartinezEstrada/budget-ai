@@ -39,18 +39,20 @@ public class CategoryController {
     }
 
     @PostMapping
-    public ResponseEntity<?> create(@RequestBody Category category) {
+    public ResponseEntity<?> create(@RequestBody Category category,
+                                    @RequestParam(name = "moure_moviments", defaultValue = "false") boolean moveTransactions) {
         try {
-            return ResponseEntity.ok(categoryService.create(category));
+            return ResponseEntity.ok(categoryService.create(category, moveTransactions));
         } catch (IllegalArgumentException exception) {
             return ResponseEntity.badRequest().body(Map.of("error", Messages.forUser(exception)));
         }
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<?> update(@PathVariable Long id, @RequestBody Category category) {
+    public ResponseEntity<?> update(@PathVariable Long id, @RequestBody Category category,
+                                    @RequestParam(name = "moure_moviments", defaultValue = "false") boolean moveTransactions) {
         try {
-            return ResponseEntity.ok(categoryService.update(id, category));
+            return ResponseEntity.ok(categoryService.update(id, category, moveTransactions));
         } catch (IllegalArgumentException exception) {
             return ResponseEntity.badRequest().body(Map.of("error", Messages.forUser(exception)));
         }

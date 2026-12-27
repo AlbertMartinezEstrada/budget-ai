@@ -92,9 +92,10 @@ public class DebtController {
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<?> delete(@PathVariable Long id) {
+    public ResponseEntity<?> delete(@PathVariable Long id,
+                                    @RequestParam(name = "tornar_a_comptar", defaultValue = "false") boolean countAgain) {
         return respond(() -> {
-            debtService.delete(id);
+            debtService.delete(id, countAgain);
             return Map.of("message", Messages.get("debts.deleted"));
         });
     }

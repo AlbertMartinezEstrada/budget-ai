@@ -1,6 +1,12 @@
-import { getTransfers, createTransfer, deleteTransfer, getAccounts, formatCurrency, escapeHtml } from '../../api.js';
+import {
+    getTransfers, deleteTransfer, getTransactions, createTransaction, deleteTransaction,
+    getAccounts, getCategories, formatCurrency, escapeHtml
+} from '../../api.js';
+import { categoryOptions } from '../../categoryOptions.js';
+import { allTransfers, transferCounts } from '../../transfers.js';
 import { t, formatDate } from '../../i18n.js';
 import { submitOnce } from '../../submitOnce.js';
+import { dateInputValue } from '../../dates.js';
 
 export async function initTransfers(container) {
     container.innerHTML = `
@@ -26,9 +32,14 @@ export async function initTransfers(container) {
                         <label class="block text-sm font-medium mb-1" for="transfer-destination">${t('transfers.destination')}</label>
                         <select id="transfer-destination" required class="form-control"></select>
                     </div>
+                    <div id="transfer-category-wrapper" class="hidden">
+                        <label class="block text-sm font-medium mb-1" for="transfer-category">${t('common.category')}</label>
+                        <select id="transfer-category" class="form-control"></select>
+                        <p class="text-xs text-gray-500 dark:text-slate-400 mt-1">${t('transfers.savings-category-hint')}</p>
+                    </div>
                     <div>
                         <label class="block text-sm font-medium mb-1" for="transfer-amount">${t('common.amount')}</label>
-                        <input type="number" id="transfer-amount" step="0.01" required class="form-control">
+                        <input type="number" id="transfer-amount" step="0.01" min="0.01" required class="form-control">
                     </div>
                     <div>
                         <label class="block text-sm font-medium mb-1" for="transfer-date">${t('common.date')}</label>
@@ -48,15 +59,17 @@ export async function initTransfers(container) {
     `;
 
     await loadAccountsSelect();
+    await loadSavingsCategories();
     await loadTransfers();
 
-    const today = new Date().toISOString().split('T')[0];
-    document.getElementById('transfer-date').value = today;
+    document.getElementById('transfer-date').value = dateInputValue();
 
     document.getElementById('add-transfer-btn').addEventListener('click', () => openModal());
     document.getElementById('cancel-btn').addEventListener('click', () => closeModal());
     document.getElementById('transfer-form').addEventListener('submit', submitOnce(handleSubmit));
     document.getElementById('transfers-list').addEventListener('click', handleListClick);
+    document.getElementById('transfer-source').addEventListener('change', refreshCategoryField);
+    document.getElementById('transfer-destination').addEventListener('change', refreshCategoryField);
 }
 
 let accounts = [];
@@ -69,15 +82,39 @@ async function loadAccountsSelect() {
         const options = accounts.map(account => `<option value="${account.id}">${escapeHtml(account.nom)} (${formatCurrency(account.saldo_actual)})</option>`).join('');
         sourceSelect.innerHTML = options;
         destinationSelect.innerHTML = options;
+        refreshCategoryField();
     } catch (error) {
         console.error('Error loading accounts:', error);
     }
 }
 
+const accountById = (id) => accounts.find(account => account.id === id);
+
+async function loadSavingsCategories() {
+    try {
+        document.getElementById('transfer-category').innerHTML =
+            categoryOptions(await getCategories(), { sections: ['SAVINGS'], value: category => category.nom });
+    } catch (error) {
+        console.error('Error loading categories:', error);
+    }
+}
+
+/** La categoria només surt si els diners s'aparten o tornen: entre comptes del dia a dia no compta. */
+function refreshCategoryField() {
+    const wrapper = document.getElementById('transfer-category-wrapper');
+    wrapper.classList.toggle('hidden', !movesSavings());
+}
+
+function movesSavings() {
+    const source = accountById(Number.parseInt(document.getElementById('transfer-source').value, 10));
+    const destination = accountById(Number.parseInt(document.getElementById('transfer-destination').value, 10));
+    return Boolean(source && destination) && transferCounts(source, destination);
+}
+
 async function loadTransfers() {
     try {
-        const transfers = await getTransfers();
-        renderTransfers(transfers);
+        const [oldTransfers, transactions] = await Promise.all([getTransfers(), getTransactions()]);
+        renderTransfers(allTransfers(oldTransfers, transactions, accounts));
     } catch (error) {
         console.error('Error loading transfers:', error);
         document.getElementById('transfers-list').innerHTML = `<p class="text-red-600">${t('transfers.load-failed')}</p>`;
@@ -92,19 +129,19 @@ function renderTransfers(transfers) {
     }
 
     container.innerHTML = transfers.map(transfer => `
-        <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 shadow-xs border border-slate-200 dark:border-slate-700 flex items-center justify-between">
+        <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 shadow-xs border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-3">
             <div class="flex items-center gap-4">
-                <div class="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center">
+                <div class="w-10 h-10 shrink-0 rounded-full bg-blue-100 flex items-center justify-center">
                     <span class="material-symbols-outlined text-blue-600">swap_horiz</span>
                 </div>
                 <div>
-                    <div class="font-medium">${escapeHtml(transfer.sourceAccount?.nom || t('transfers.source-fallback'))} → ${escapeHtml(transfer.destinationAccount?.nom || t('transfers.destination-fallback'))}</div>
-                    <div class="text-sm text-gray-500 dark:text-slate-400">${formatDate(transfer.data)} ${transfer.descripcio ? '- ' + escapeHtml(transfer.descripcio) : ''}</div>
+                    <div class="font-medium wrap-anywhere">${escapeHtml(transfer.source || t('transfers.source-fallback'))} → ${escapeHtml(transfer.destination || t('transfers.destination-fallback'))}</div>
+                    <div class="text-sm text-gray-500 dark:text-slate-400 wrap-anywhere">${formatDate(transfer.date)}${transfer.savingsCategory ? ` · ${escapeHtml(transfer.savingsCategory)}` : ''}${transfer.description ? ` · ${escapeHtml(transfer.description)}` : ''}</div>
                 </div>
             </div>
-            <div class="flex items-center gap-3">
-                <span class="text-lg font-bold text-slate-800 dark:text-slate-100">${formatCurrency(transfer.import)}</span>
-                <button data-action="delete" data-id="${transfer.id}" class="icon-btn icon-btn-danger" title="${t('common.delete')}">
+            <div class="flex items-center gap-3 shrink-0">
+                <span class="text-lg font-bold text-slate-800 dark:text-slate-100">${formatCurrency(transfer.amount)}</span>
+                <button data-action="delete" data-kind="${transfer.kind}" data-id="${transfer.id}" class="icon-btn icon-btn-danger" title="${t('common.delete')}">
                     <span class="material-symbols-outlined">delete</span>
                 </button>
             </div>
@@ -123,7 +160,8 @@ function closeModal() {
     modal.classList.add('hidden');
     modal.classList.remove('flex');
     document.getElementById('transfer-form').reset();
-    document.getElementById('transfer-date').value = new Date().toISOString().split('T')[0];
+    document.getElementById('transfer-date').value = dateInputValue();
+    refreshCategoryField();
 }
 
 async function handleListClick(event) {
@@ -135,7 +173,7 @@ async function handleListClick(event) {
     if (!confirm(t('transfers.delete-confirm'))) return;
 
     try {
-        await deleteTransfer(id);
+        await (button.dataset.kind === 'movement' ? deleteTransaction(id) : deleteTransfer(id));
         await loadTransfers();
         await loadAccountsSelect();
     } catch (error) {
@@ -143,26 +181,43 @@ async function handleListClick(event) {
     }
 }
 
+/**
+ * Es desa com un moviment marcat com a traspàs, igual que des de Moviments.
+ *
+ * Abans tenia una taula a part (transfers), i el mateix gest donava dos
+ * resultats: 200 € cap a l'estalvi comptaven com a estalvi si s'apuntaven a
+ * Moviments i no si es feien aquí. A més, en importar l'extracte no es
+ * reconeixien, i el saldo es movia dues vegades. Les d'abans continuen sortint
+ * a la llista i es poden esborrar.
+ */
 async function handleSubmit(event) {
     event.preventDefault();
-    // Els comptes van com a "sourceAccount"/"destinationAccount": són els noms
-    // de camp del model Transfer, que no porta @JsonProperty. Abans s'enviaven
-    // "account_origen_id"/"account_desti_id", que són els noms de les columnes
-    // de la base de dades; Jackson els descartava i el backend responia que
-    // faltaven els comptes, o sigui que crear una transferència no funcionava.
+    const amount = parseFloat(document.getElementById('transfer-amount').value);
+    const source = accountById(Number.parseInt(document.getElementById('transfer-source').value, 10));
+    const destination = accountById(Number.parseInt(document.getElementById('transfer-destination').value, 10));
+    if (!source || !destination) return;
+    if ((Number.parseFloat(source.saldo_actual) || 0) < amount) {
+        alert(t('transfers.insufficient-balance', { account: source.nom }));
+        return;
+    }
+
+    const category = document.getElementById('transfer-category').value;
     const data = {
-        sourceAccount: { id: parseInt(document.getElementById('transfer-source').value) },
-        destinationAccount: { id: parseInt(document.getElementById('transfer-destination').value) },
-        import: parseFloat(document.getElementById('transfer-amount').value),
+        type: 'EXPENSE',
+        cost: amount,
         data: document.getElementById('transfer-date').value,
-        descripcio: document.getElementById('transfer-description').value
+        empresa: destination.nom,
+        descripcio_curta: document.getElementById('transfer-description').value.trim(),
+        account: { id: source.id },
+        compte_contrapart_id: destination.id,
+        ...(movesSavings() && category ? { categoria: category } : {})
     };
 
     try {
-        await createTransfer(data);
+        await createTransaction(data);
         closeModal();
-        await loadTransfers();
         await loadAccountsSelect();
+        await loadTransfers();
     } catch (error) {
         alert(error.message || t('transfers.save-failed'));
     }

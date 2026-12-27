@@ -88,6 +88,18 @@ public class CategoryHierarchyService {
             return ids;
         }
 
+        /** Si una categoria és una altra o penja d'ella, a qualsevol nivell. */
+        public boolean isInside(Long categoryId, Long ancestorId) {
+            Set<Long> visited = new HashSet<>();
+            Long current = categoryId;
+            while (current != null && visited.add(current)) {
+                if (current.equals(ancestorId)) return true;
+                Category category = byId.get(current);
+                current = category != null ? category.getParentId() : null;
+            }
+            return false;
+        }
+
         /** El bloc de primer nivell d'on penja una categoria; ella mateixa si ho és. */
         public Category rootOf(Long categoryId) {
             Category current = byId.get(categoryId);

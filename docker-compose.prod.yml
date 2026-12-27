@@ -59,6 +59,10 @@ services:
       - GEMINI_API_KEY=${GEMINI_API_KEY:-}
       - GEMINI_CHAT_MODEL=${GEMINI_CHAT_MODEL:-gemini-3.5-flash-lite}
       - MCP_TOKEN=${MCP_TOKEN:-}
+      # Amb aquest token, qualsevol que el tingui pot preguntar des d'internet
+      # (LIFERAY.md): deixeu-lo buit si no cal.
+      - ASSISTANT_TOKEN=${ASSISTANT_TOKEN:-}
+      - ASSISTANT_ALLOWED_ORIGINS=${ASSISTANT_ALLOWED_ORIGINS:-}
       - SEARCH_MIN_SIMILARITY=${SEARCH_MIN_SIMILARITY:-0.6}
       - AUTH_USERNAME=${AUTH_USERNAME:?falta AUTH_USERNAME al .env}
       - AUTH_PASSWORD=${AUTH_PASSWORD:-}

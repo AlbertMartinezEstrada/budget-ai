@@ -15,6 +15,7 @@ import { initAnalytics } from './features/analytics/Analytics.js';
 import { initAssistant } from './features/assistant/Assistant.js';
 import { initSettings } from './features/settings/Settings.js';
 import { setUpMobileMenu } from './mobileMenu.js';
+import { setUpModalKeyboard } from './modalKeyboard.js';
 import { setUpTheme } from './theme.js';
 import { t, useLanguage, preferredLanguage, translatePage, REFERENCE_LANGUAGE } from './i18n.js';
 
@@ -52,15 +53,6 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 async function startApp() {
     await loadAppState();
-
-    // Si la sessió caduca a mig ús, qualsevol crida que rebi un 401 fa
-    // tornar a la pantalla d'entrada en comptes de deixar la vista buida.
-    onUnauthorized(() => {
-        showLogin({
-            message: t('session.expired'),
-            onSuccess: startApp
-        });
-    });
 
     const mainContentArea = document.getElementById('main-content');
 
@@ -136,7 +128,18 @@ async function startApp() {
     // globals només s'han d'enganxar una vegada.
     if (!listenersAttached) {
         listenersAttached = true;
+        // Si la sessió caduca a mig ús, qualsevol crida que rebi un 401 fa
+        // tornar a la pantalla d'entrada en comptes de deixar la vista buida.
+        // La pantalla d'entrada tapa la vista però no l'esborra: amb un
+        // formulari a mitges, en tornar a entrar continua com estava.
+        onUnauthorized(() => {
+            showLogin({
+                message: t('session.expired'),
+                onSuccess: () => { if (!hasUnsavedWork(mainContentArea)) startApp(); }
+            });
+        });
         setUpMobileMenu();
+        setUpModalKeyboard(mainContentArea);
         setUpTheme(saveTheme);
 
         // Delegació a tot el document: abans només s'enganxaven els listeners
@@ -183,6 +186,11 @@ async function startApp() {
 }
 
 let listenersAttached = false;
+
+/** Un formulari obert o un extracte a mig revisar: tornar a pintar la vista ho perdria. */
+function hasUnsavedWork(container) {
+    return container.querySelector('.fixed.inset-0:not(.hidden), #review-section:not(.hidden)') !== null;
+}
 
 async function loadStartupLanguage() {
     try {

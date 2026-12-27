@@ -1,5 +1,7 @@
 # Budget AI
 
+_[English version](README.en.md)_
+
 Gestor de finanzas personales. Importa extractos bancarios en CSV, los clasifica
 con Google Gemini y lleva el control de cuentas, presupuestos, metas de ahorro,
 transferencias y gastos recurrentes.
@@ -67,6 +69,9 @@ GEMINI_API_KEY=tu_clave
 # SEARCH_MIN_SIMILARITY=0.6
 # Opcional: consultar los gastos desde Claude Desktop (MCP.md)
 # MCP_TOKEN=cadena_aleatoria_de_32_caracteres_minimo
+# Opcional: preguntar al asistente desde otra web (LIFERAY.md)
+# ASSISTANT_TOKEN=otra_cadena_aleatoria_de_32_caracteres_minimo
+# ASSISTANT_ALLOWED_ORIGINS=http://localhost:8080
 
 # Autenticación (obligatorio: sin esto el backend no arranca)
 AUTH_USERNAME=tu_usuario
@@ -121,6 +126,7 @@ de verdad. Necesita Docker y `GEMINI_API_KEY` en el entorno, y gasta tokens.
 | [ARQUITECTURA.md](ARQUITECTURA.md) | Cómo funciona todo por dentro |
 | [AUTENTICACION.md](AUTENTICACION.md) | El inicio de sesión, configuración y limitaciones |
 | [MCP.md](MCP.md) | Consultar los gastos desde Claude Desktop |
+| [LIFERAY.md](LIFERAY.md) | Preguntar al asistente desde otra web, como un widget de Liferay |
 | [DESPLIEGUE.md](DESPLIEGUE.md) | Ponerla en un servidor con HTTPS, y las copias cifradas |
 | [TESTING.md](TESTING.md) | Qué cubre cada test y por qué |
 | [HISTORIAL.md](HISTORIAL.md) | Los fallos que se han corregido y cómo |

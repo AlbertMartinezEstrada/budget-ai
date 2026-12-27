@@ -394,13 +394,18 @@ function walkPots(node, parentPot, potAmount) {
  * sense la base, cap percentatge de la pantalla es pot interpretar.
  */
 function renderHeader(summary) {
-    const real = toNumber(summary.ingressos_reals) || 0;
+    // «Ya recibidos» es lo que ha entrado en los bloques de ingreso, la misma
+    // cifra que la tabla de abajo. Lo que entra en una categoría de gasto (una
+    // devolución) se dice aparte: sumado aquí, las dos no cuadraban.
+    const totalReceived = toNumber(summary.ingressos_reals) || 0;
+    const fromBlocks = summary.total_disponible_origen === 'INGRESSOS';
+    const real = fromBlocks ? monthTotals(summary).rows.find(row => row.key === 'INCOME').real : totalReceived;
+    const elsewhere = Math.round((totalReceived - real) * 100) / 100;
     const forecast = toNumber(summary.ingressos_previstos) || 0;
     // Lo que hay para repartir es la suma de los ingresos. El sueldo no es la
     // base del presupuesto: es uno de los bloques de ingreso, al lado de un
     // regalo o de un trabajo puntual.
     const base = toNumber(summary.total_disponible);
-    const fromIncome = summary.total_disponible_origen === 'INGRESSOS';
     const assigned = toNumber(summary.total_assignat) || 0;
     const share = toNumber(summary.percentatge_assignat);
     const free = base != null ? base - assigned : null;
@@ -427,7 +432,7 @@ function renderHeader(summary) {
                 <div class="text-xs uppercase tracking-wide text-gray-500 dark:text-slate-400">${t('budgets.month-income')}</div>
                 <div class="text-3xl font-bold">${formatCurrency(base)}</div>
                 <div class="text-xs text-gray-500 dark:text-slate-400">
-                    ${fromIncome
+                    ${fromBlocks
                         ? `${t('budgets.income-from-blocks')}${real > 0 ? ` · ${escapeHtml(t('budgets.already-received', { amount: formatCurrency(real) }))}` : ` ${t('budgets.forecast-only')}`}
                            · <button data-action="edit-income" class="text-primary hover:underline">${t('budgets.change-salary')}</button>`
                         : `${t(summary.sou_base_origen === 'MES' ? 'budgets.reference-salary-month' : 'budgets.reference-salary-default')}
@@ -444,6 +449,7 @@ function renderHeader(summary) {
                         ? t('budgets.more-than-forecast')
                         : real === 0 ? t('budgets.no-transactions-yet') : ''}
                 </div>
+                ${elsewhere > 0 ? `<div class="text-xs text-gray-500 dark:text-slate-400" id="received-elsewhere">${escapeHtml(t('budgets.received-elsewhere', { amount: formatCurrency(elsewhere) }))}</div>` : ''}
             </div>
         </div>
 
@@ -944,10 +950,11 @@ async function copyPreviousMonth() {
 
     try {
         const result = await copyPreviousMonthBudgets(year, month);
+        const source = formatMonth(...result.origen.split('-').map(Number));
         await loadSummary();
         alert(result.copiats > 0
-            ? t('budgets.copied', { count: result.copiats, source: result.origen })
-            : t('budgets.nothing-to-copy', { source: result.origen }));
+            ? t('budgets.copied', { count: result.copiats, source })
+            : t('budgets.nothing-to-copy', { source }));
     } catch (error) {
         alert(error.message || t('budgets.copy-failed'));
     }

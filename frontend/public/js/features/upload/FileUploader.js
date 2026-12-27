@@ -58,7 +58,7 @@ export async function initUpload(container) {
                 <form id="rule-form" class="flex flex-wrap items-end gap-2 mb-3">
                     <div class="form-group" style="flex: 1; min-width: 12rem; margin: 0;">
                         <label for="rule-pattern">${t('upload.rule-pattern')}</label>
-                        <input type="text" id="rule-pattern" class="form-control"
+                        <input type="text" id="rule-pattern" maxlength="255" class="form-control"
                                placeholder="${t('upload.rule-pattern-placeholder')}" required>
                     </div>
                     <div class="form-group" style="min-width: 12rem; margin: 0;">
@@ -524,9 +524,11 @@ export async function initUpload(container) {
                 // descartar-ne quatre, no al revés. Menys l'altra pota d'un
                 // traspàs ja desat: tornar-la a importar mouria el saldo dues vegades.
                 // I menys el que sembla que ja hi és, apuntat a mà abans d'importar.
+                // El que és en una altra moneda tampoc: 50 $ entrarien com a 50 €.
                 currentReviewData = result.data.map(transaction => ({
                     ...transaction,
                     inclos: !transaction.traspas_registrat && !transaction.possible_repetit
+                        && !transaction.moneda_extracte
                 }));
                 document.getElementById('review-search').value = '';
                 renderReviewTable();
@@ -607,8 +609,9 @@ export async function initUpload(container) {
                     </select>
                 </td>
                 <td>
-                    <input type="text" class="input input-sm w-full" value="${escapeHtml(transaction.empresa || '')}" name="empresa">
+                    <input type="text" class="input input-sm w-full" value="${escapeHtml(transaction.empresa || '')}" name="empresa" maxlength="255">
                     ${repeatedLine(transaction)}
+                    ${currencyLine(transaction)}
                     ${transferCell(transaction)}
                     ${sharedLine(transaction)}
                     ${debtLine(transaction)}
@@ -710,6 +713,14 @@ export async function initUpload(container) {
         const key = stored.manual ? 'upload.repeated-manual' : 'upload.repeated-imported';
         return `<div class="row-reason text-sm text-warning-dark mt-1">
                     ${escapeHtml(t(key, { date: formatDate(stored.data), description: stored.descripcio }))}
+                </div>`;
+    }
+
+    /** Una fila en una moneda que no és la del compte: per això surt desmarcada. */
+    function currencyLine(transaction) {
+        if (!transaction.moneda_extracte) return '';
+        return `<div class="row-reason text-sm text-warning-dark mt-1">
+                    ${escapeHtml(t('upload.other-currency', { currency: transaction.moneda_extracte }))}
                 </div>`;
     }
 

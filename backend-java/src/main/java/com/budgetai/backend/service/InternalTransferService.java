@@ -3,9 +3,11 @@ package com.budgetai.backend.service;
 import com.budgetai.backend.model.Account;
 import com.budgetai.backend.model.Transaction;
 import com.budgetai.backend.model.TransactionPart;
+import com.budgetai.backend.model.Transfer;
 import com.budgetai.backend.repository.AccountRepository;
 import com.budgetai.backend.repository.TransactionPartRepository;
 import com.budgetai.backend.repository.TransactionRepository;
+import com.budgetai.backend.repository.TransferRepository;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -62,15 +64,18 @@ public class InternalTransferService {
     private final AccountRepository accountRepository;
     private final TransactionRepository transactionRepository;
     private final TransactionPartRepository partRepository;
+    private final TransferRepository transferRepository;
     private final AccountService accountService;
 
     public InternalTransferService(AccountRepository accountRepository,
                                    TransactionRepository transactionRepository,
                                    TransactionPartRepository partRepository,
+                                   TransferRepository transferRepository,
                                    AccountService accountService) {
         this.accountRepository = accountRepository;
         this.transactionRepository = transactionRepository;
         this.partRepository = partRepository;
+        this.transferRepository = transferRepository;
         this.accountService = accountService;
     }
 
@@ -217,6 +222,39 @@ public class InternalTransferService {
             // Per dir des d'on: és el mateix traspàs vist des de l'altre compte.
             line.setCounterpartAccount(stored.get().getAccount());
         }
+        matchOldTransfers(incoming, importAccount);
+    }
+
+    /**
+     * El mateix amb les transferències de la taula transfers, d'on les desava
+     * abans la pantalla Transferències. Ja van moure els dos saldos, i no hi ha
+     * cap moviment que ho digui: es miren des dels dos comptes.
+     */
+    private void matchOldTransfers(List<Transaction> incoming, Account importAccount) {
+        List<Transfer> unmatched = new ArrayList<>(transferRepository.findByAccountId(importAccount.getId()));
+        for (Transaction line : incoming) {
+            if (line.getRegisteredTransferId() != null || line.getDate() == null) continue;
+            Optional<Transfer> stored = unmatched.stream()
+                    .filter(transfer -> isLegOf(transfer, line, importAccount))
+                    .min(Comparator.comparingLong(transfer ->
+                            Math.abs(ChronoUnit.DAYS.between(transfer.getDate(), line.getDate()))));
+            if (stored.isEmpty()) continue;
+
+            unmatched.remove(stored.get());
+            line.setRegisteredTransferId(stored.get().getId());
+            line.setCounterpartAccount("EXPENSE".equals(line.getType())
+                    ? stored.get().getDestinationAccount() : stored.get().getSourceAccount());
+        }
+    }
+
+    private static boolean isLegOf(Transfer transfer, Transaction line, Account importAccount) {
+        // Del compte d'origen en surten; al de destí hi entren.
+        Account expected = "EXPENSE".equals(line.getType()) ? transfer.getSourceAccount()
+                : "INCOME".equals(line.getType()) ? transfer.getDestinationAccount() : null;
+        return expected != null && importAccount.getId().equals(expected.getId())
+                && transfer.getAmount() != null && line.getAmount() != null
+                && transfer.getAmount().compareTo(line.getAmount()) == 0
+                && Math.abs(ChronoUnit.DAYS.between(transfer.getDate(), line.getDate())) <= MATCHING_DAYS;
     }
 
     /**

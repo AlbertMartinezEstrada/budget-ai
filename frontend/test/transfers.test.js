@@ -70,3 +70,24 @@ test('el que es paga des d\'un compte d\'estalvi és gastat del fons', () => {
 test('d\'un traspàs ja en parla l\'avís de l\'altre compte', () => {
     assert.equal(module.savingsCategoryHint('EXPENSE', principal, '3'), '');
 });
+
+test('la llista de transferències ajunta les d\'abans i els moviments marcats com a traspàs', () => {
+    const accounts = [principal, revolut, tradeRepublic];
+    const old = [{ id: 7, data: '2026-09-01', import: 50, sourceAccount: principal, destinationAccount: revolut, descripcio: 'Antiga' }];
+    const transactions = [
+        { id: 1, type: 'EXPENSE', data: '2026-10-02', cost: 200, account: { id: 1 }, compte_contrapart_id: 3, categoria: 'Estalvis' },
+        // Vist des de Trade Republic: els diners hi entren des de Principal.
+        { id: 2, type: 'INCOME', data: '2026-10-05', cost: 300, account: { id: 3 }, compte_contrapart_id: 1, categoria: 'Estalvis' },
+        { id: 3, type: 'EXPENSE', data: '2026-10-03', cost: 20, account: { id: 1 }, compte_contrapart_id: 2, categoria: 'Altres', exclos_pressupost: true },
+        { id: 4, type: 'EXPENSE', data: '2026-10-04', cost: 9, account: { id: 1 }, categoria: 'Oci' }
+    ];
+
+    const list = module.allTransfers(old, transactions, accounts);
+
+    assert.deepEqual(list.map(transfer => [transfer.kind, transfer.id, transfer.source, transfer.destination, transfer.savingsCategory]), [
+        ['movement', 2, 'Compte Principal', 'Trade Republic', 'Estalvis'],
+        ['movement', 3, 'Compte Principal', 'Revolut', null],
+        ['movement', 1, 'Compte Principal', 'Trade Republic', 'Estalvis'],
+        ['transfer', 7, 'Compte Principal', 'Revolut', null]
+    ]);
+});

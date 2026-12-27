@@ -206,7 +206,7 @@ class FixedCostIntegrationTest extends AbstractIntegrationTest {
     @DisplayName("La versió tancada no genera càrrecs de després del tancament")
     void aClosedVersionStopsCharging() {
         RecurringTransaction created = fixedCostService.create(MARCH, request(rent, "Lloguer pis", "800.00"));
-        created.setNextDate(LocalDate.of(2026, 3, 5));
+        created.scheduleFrom(LocalDate.of(2026, 3, 5));
         recurringRepository.save(created);
 
         RecurringTransaction raised = fixedCostService.update(created.getId(), MAY, amountOnly("850.00"));

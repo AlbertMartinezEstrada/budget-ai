@@ -583,4 +583,62 @@ class SharedExpenseIntegrationTest extends AbstractIntegrationTest {
         assertThat(transactionRepository.findAll()).isEmpty();
         assertThat(debtRepository.findAll()).isEmpty();
     }
+
+    /** Un sopar de 40 € on Joan en deu 10 i ja els ha tornat, i la Marta en deu 10. Torna el pagament i el Bizum. */
+    private List<Long> dinnerOwedByTwo() throws Exception {
+        Long payment = dinner();
+        Long repayment = bizum("Joan", 1);
+        mockMvc.perform(post("/despeses-compartides").cookie(login()).contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("moviment_id", payment, "deutors", List.of(
+                                Map.of("persona", Map.of("nom", "Joan"), "import", 10, "cobraments", List.of(repayment)),
+                                Map.of("persona", Map.of("nom", "Marta"), "import", 10))))))
+                .andExpect(status().isOk());
+        assertThat(debtRepository.count()).isEqualTo(2);
+        return List.of(payment, repayment);
+    }
+
+    private boolean counts(Long transactionId) {
+        return !Boolean.TRUE.equals(transactionRepository.findById(transactionId).orElseThrow().getExcludedFromBudget());
+    }
+
+    @Test
+    @DisplayName("Esborrar el pagament compartit i desfer-ho: marxen els deutes i el Bizum torna a comptar")
+    void deletingThePaymentCanUndoTheDebts() throws Exception {
+        List<Long> ids = dinnerOwedByTwo();
+        assertThat(transactionController.openedDebts(ids.get(0))).extracting(item -> item.get("nom"))
+                .containsExactlyInAnyOrder("Joan", "Marta");
+        assertThat(counts(ids.get(1))).isFalse();
+
+        transactionController.deleteTransaction(ids.get(0), true);
+
+        assertThat(debtRepository.count()).isZero();
+        assertThat(counts(ids.get(1))).isTrue();
+        assertThat(balance()).isEqualByComparingTo("1010.00");
+    }
+
+    @Test
+    @DisplayName("Treure la divisió i desfer-ho: el pagament torna a comptar sencer, sense deutes")
+    void removingTheSplitCanUndoTheDebts() throws Exception {
+        List<Long> ids = dinnerOwedByTwo();
+
+        transactionController.replaceParts(ids.get(0), List.of(), true);
+
+        assertThat(debtRepository.count()).isZero();
+        assertThat(spentIn("Bars i restaurants")).isEqualByComparingTo("40.00");
+        assertThat(counts(ids.get(1))).isTrue();
+    }
+
+    @Test
+    @DisplayName("Esborrar el deute d'una persona i tornar-lo a comptar: la seva part torna a ser despesa")
+    void deletingADebtCanCountAgain() throws Exception {
+        dinnerOwedByTwo();
+        Long marta = debtRepository.findAll().stream()
+                .filter(debt -> "Marta".equals(debt.getPerson().getName())).findFirst().orElseThrow().getId();
+        assertThat(spentIn("Bars i restaurants")).isEqualByComparingTo("20.00");
+
+        debtController.delete(marta, true);
+
+        assertThat(spentIn("Bars i restaurants")).isEqualByComparingTo("30.00");
+        assertThat(debtRepository.count()).isEqualTo(1);
+    }
 }

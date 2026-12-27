@@ -139,12 +139,13 @@ quieren poner a cero". Editar una cuenta le borraba el saldo por esto.
 
 ### Operaciones que mueven dinero
 
-Tres sitios tocan saldos, y los tres son `@Transactional`:
+Estos sitios tocan saldos, y todos son `@Transactional`:
 
 | Operación | Qué hace |
 |---|---|
 | `POST /transfers` | Resta del origen, suma al destino, guarda la transferencia |
 | `DELETE /transfers/{id}` | **Revierte** el movimiento y borra la fila |
+| `POST /recurring/process` | Crea los cargos vencidos de los recurrentes con cuenta y ajusta su saldo |
 | `POST /confirm-upload` | Guarda los movimientos y ajusta el saldo de la cuenta |
 | `POST/PUT/DELETE /gastos` | Lo mismo con un movimiento suelto: editar y borrar revierten antes |
 
@@ -185,8 +186,18 @@ formato anglosajón.
 
 Formatos soportados: `-45.30`, `-1.234,56`, `-2,500.75`, `-80`, `1.500,00 EUR`.
 
-Un importe ilegible **aborta la importación**. Antes se guardaba como cero en
-silencio, que es peor que fallar.
+También son negativos `(45,30)`, `45,30-` y el signo menos tipográfico: varios
+bancos los usan, y antes esos gastos entraban como ingresos.
+
+Un importe ilegible o vacío, una fecha que no existe (31/02) o una fila con
+menos columnas **abortan la importación** y dicen la línea. Antes se guardaba
+como cero en silencio, que es peor que fallar.
+
+El fichero se lee como UTF-8 y, si no lo es, como Windows-1252, que es lo que
+guarda Excel en Windows: si no, los acentos salían como `�`.
+
+Una fila en una moneda que no es la de la cuenta llega con `moneda_extracte` y
+sale desmarcada: no se convierte nada, y 50 dólares entrarían como 50 euros.
 
 ### El hash de duplicados
 
@@ -196,6 +207,13 @@ la que importa — entre ambos momentos el usuario puede hacer doble clic o
 reintentar, y sin ella se duplicaban movimientos y se volvía a restar del saldo.
 La columna además tiene una restricción de unicidad en la base de datos, como
 última barrera.
+
+Si el extracto no trae saldo, dos viajes de metro del mismo día son dos líneas
+idénticas y daban el mismo hash: se guardaba uno y el otro «ya existía». La
+segunda y las siguientes llevan su número (`repeticio_fitxer`), que entra en el
+hash y va y vuelve de la pantalla de revisión, porque al confirmar se recalcula.
+La primera no lo lleva, así que lo ya importado conserva su hash. Con el mismo
+saldo sí son la misma línea repetida, y se descarta.
 
 ### Qué puede decidir la IA, y qué no
 
@@ -294,6 +312,12 @@ Claude Desktop ([MCP.md](MCP.md)). `McpTools` no tiene lógica: llama a
 Tiene su propia cadena de seguridad en `SecurityConfig`, con `MCP_TOKEN`: ni la
 cookie de sesión abre `/mcp`, ni el token abre el resto de la API.
 
+`POST /asistente` acepta otro token, `ASSISTANT_TOKEN`, para preguntar desde otra
+web ([LIFERAY.md](LIFERAY.md)). Su origen va en `ASSISTANT_ALLOWED_ORIGINS` y no en
+`CORS_ALLOWED_ORIGINS`: ese permite las cookies en toda la API, y otro puerto del
+mismo ordenador cuenta como el mismo sitio, así que un script de esa web podría
+leer y borrar los movimientos.
+
 ## Presupuestos: coste de vida y caja
 
 ### Categorías en árbol
@@ -365,6 +389,12 @@ esa marca, ver 600 € de caja cuando el coste de vida dice 50 € parece un err
 **Las recurrentes no mueven dinero.** Definen cuánto cuesta algo al mes; el
 dinero real lo sigue poniendo la transacción importada del CSV.
 
+La excepción es el botón «Procesar» (`POST /recurring/process`), para quien no
+importa extractos: crea un movimiento por cada cargo vencido, todos los periodos
+de una vez, y mueve el saldo. Solo con las que tienen cuenta: sin ella, el gasto
+contaba en el presupuesto y no salía de ningún saldo. Las que no la tienen se
+quedan como previsión y la respuesta dice cuáles son.
+
 ### Recurrentes: la plantilla de cada mes
 
 El menú **Recurrentes** de Presupuestos (`/fixed-costs`; empezó llamándose
@@ -393,6 +423,10 @@ la pantalla de Recurrentes.
   crea una nueva; quitarla la cierra en vez de borrarla. Si se modificara la
   fila, el plan de todos los meses pasados cambiaría con ella. Si empezó ese
   mismo mes, no ha contado nunca antes y se edita o borra directamente.
+- **La pantalla de Recurrentes hace lo mismo**: editar o borrar uno que ya
+  contaba no cambia los meses pasados.
+- **El día del cargo se guarda aparte** (`dia_carrec`): uno del 31 cae el 28 en
+  febrero y vuelve al 31 en marzo. Sumando meses a la fecha se quedaba en el 28.
 - Una versión cerrada no genera cargos posteriores a su cierre (`POST
   /recurring/process`), y la nueva empieza su calendario dentro de su
   vigencia: el mismo cargo no sale dos veces.
@@ -551,13 +585,19 @@ en la otra cuenta. Así Trade Republic sube sin importar su extracto. Borrar el
 traspaso revierte los dos saldos, y editarlo es revertir y volver a aplicar,
 como cualquier movimiento.
 
+**La pantalla Transferencias crea estos mismos traspasos.** Antes guardaba en una
+tabla aparte (`transfers`) que ni el presupuesto ni la importación miran: 200 €
+al ahorro contaban o no según desde qué pantalla se apuntaran. Las de antes
+siguen en la lista y se pueden borrar, pero siguen sin contar como ahorro.
+
 **La otra pata se reconoce al importar.** Al subir el extracto de Revolut, la
 entrada de 100 € es el mismo dinero que ya movió el traspaso. En la revisión,
 una línea con el mismo importe, el sentido contrario y una fecha a ±3 días de
 un traspaso guardado hacia esa cuenta sale **desmarcada**, con el aviso «ya
 guardado como traspaso». Cada traspaso reconoce como mucho una línea: dos
 traspasos iguales el mismo día son dos. Da igual qué extracto se importe
-primero: el que llega antes crea el traspaso, y el otro lo reconoce.
+primero: el que llega antes crea el traspaso, y el otro lo reconoce. Las
+transferencias de la tabla `transfers` se reconocen igual, en los dos extractos.
 
 **Lo apuntado a mano también se reconoce.** Un gasto escrito a mano no tiene hash,
 así que el extracto lo volvía a traer entero. Ahora la línea que coincide con un
@@ -1118,6 +1158,12 @@ dice cuánto me deben todavía. **No se mueve ningún saldo**: el pago y los Biz
 ya lo movieron al guardarse, y ni las partes ni el excluido mueven dinero. Si mi
 parte es cero (lo pagué entero por otros), el pago no se divide —una sola parte
 sería el movimiento entero—: va excluido y vinculado a la deuda.
+
+**Deshacerlo se pregunta.** Al borrar el pago o quitarle la división, la pantalla
+mira `GET /gastos/{id}/deutes-oberts` y, si hay deudas, pregunta si también se
+quitan (`desfer_deutes=true`): lo devuelto vuelve a contar. Al borrar una deuda
+«me deben» se pregunta si su parte vuelve a ser gasto (`tornar_a_comptar=true`).
+Sin eso, ese dinero no salía ni como gasto ni como deuda.
 
 Se agrupa en dos sitios. En **Transacciones**, con el botón del pago:
 `POST /despeses-compartides` divide, crea la deuda y vincula en una sola

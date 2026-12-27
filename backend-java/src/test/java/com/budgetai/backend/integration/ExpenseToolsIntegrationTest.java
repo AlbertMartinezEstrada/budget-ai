@@ -58,7 +58,7 @@ class ExpenseToolsIntegrationTest extends AbstractIntegrationTest {
         create("45.30", 5, "Supermercat", "Botiga");
         create("18.00", 12, "Restaurants", "Cal Pep");
         Long mixed = create("60.00", 20, "Supermercat", "Centre comercial");
-        transactionController.replaceParts(mixed, List.of(part("40.00", groceriesId), part("20.00", restaurantsId)));
+        transactionController.replaceParts(mixed, List.of(part("40.00", groceriesId), part("20.00", restaurantsId)), false);
     }
 
     private Long create(String amount, int day, String category, String company) {

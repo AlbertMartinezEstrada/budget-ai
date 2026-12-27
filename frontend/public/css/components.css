@@ -309,6 +309,62 @@ select.form-control {
     }
 }
 
+/* Al mòbil, els últims moviments del Panell hi caben: el nom de l'empresa salta
+   de línia en lloc d'empènyer l'import fora de la pantalla. */
+@media (max-width: 767.98px) {
+    .recent-table th, .recent-table td {
+        padding-inline: 0.375rem;
+        white-space: nowrap;
+    }
+
+    .recent-table td:nth-child(2) {
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    /* El simulador de Decisions: cada partida és una fitxa, amb el nom de la
+       columna al costat de cada xifra. En una taula, la casella on s'escriu
+       quedava fora de la pantalla. */
+    .simulator-table, .simulator-table tbody {
+        display: block;
+    }
+
+    .simulator-table thead {
+        display: none;
+    }
+
+    .simulator-table tr {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.25rem 1rem;
+        align-items: center;
+        padding: 0.75rem 0;
+        border-bottom: 1px solid var(--border-color);
+    }
+
+    .simulator-table td {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.25rem;
+        min-width: 0;
+        padding: 0;
+        border: 0;
+    }
+
+    .simulator-table td:first-child {
+        grid-column: 1 / -1;
+        justify-content: flex-start;
+    }
+
+    .simulator-table td[data-label]::before {
+        content: attr(data-label);
+        font-size: 0.75rem;
+        color: var(--text-secondary);
+    }
+}
+
 /* Badges */
 .badge {
     display: inline-flex;

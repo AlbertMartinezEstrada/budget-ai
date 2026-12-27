@@ -189,6 +189,35 @@ public class SharedExpenseService {
         return payments.size();
     }
 
+    /**
+     * Els deutes que va obrir un pagament: el que em deuen els altres d'aquell
+     * sopar. En esborrar el pagament o treure'n la divisió ja no tenen sentit.
+     *
+     * No hi entra un deute que també té altres pagaments: encara hi ha què
+     * tornar.
+     */
+    @Transactional(readOnly = true)
+    public List<Debt> openedBy(Long paymentId) {
+        Transaction payment = transactionRepository.findById(paymentId)
+                .orElseThrow(() -> new NotFoundException("not-found.transaction", paymentId));
+        if (!"EXPENSE".equals(payment.getType())) return List.of();
+
+        Set<Long> debtIds = new LinkedHashSet<>();
+        if (payment.getDebt() != null && Boolean.TRUE.equals(payment.getExcludedFromBudget())) {
+            debtIds.add(payment.getDebt().getId());
+        }
+        for (TransactionPart part : partService.withParts(new ArrayList<>(List.of(payment))).get(0).getParts()) {
+            if (part.getDebt() != null && part.isExcludedFromBudget()) debtIds.add(part.getDebt().getId());
+        }
+        return debtIds.stream()
+                .map(debtService::get)
+                .filter(debt -> Debt.OWED_TO_ME.equals(debt.getDirection()))
+                .filter(debt -> debt.getMovements().stream()
+                        .noneMatch(movement -> "EXPENSE".equals(movement.type())
+                                && !paymentId.equals(movement.transactionId())))
+                .toList();
+    }
+
     /** Sense persones: em deuen tot el que no és la meva part, que ha de ser de 0 a menys del total. */
     private static BigDecimal owedWithoutPeople(Transaction payment, BigDecimal myShare) {
         return payment.getAmount().subtract(validShare(payment, myShare));
@@ -364,7 +393,7 @@ public class SharedExpenseService {
      * importació: pel nom, i «Altres» si no en porta. Ha de ser una fulla.
      */
     private Category categoryOfImportRow(Transaction row) {
-        String name = row.getCategoryName() != null && !row.getCategoryName().isBlank() ? row.getCategoryName() : "Altres";
+        String name = row.getCategoryName() != null && !row.getCategoryName().isBlank() ? row.getCategoryName() : Category.UNCATEGORIZED;
         Category category = categoryRepository.findByName(name)
                 .orElseThrow(() -> new InvalidInputException("common.category-gone"));
         if (hierarchyService.isGroup(category.getId())) {

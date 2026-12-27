@@ -1,5 +1,6 @@
 package com.budgetai.backend.service;
 
+import com.budgetai.backend.model.Category;
 import com.budgetai.backend.model.Transaction;
 import com.budgetai.backend.repository.CategoryRepository;
 import com.budgetai.backend.repository.TransactionRepository;
@@ -22,7 +23,7 @@ import java.util.List;
 public class CategoryProposalTools {
 
     /** On van a parar els moviments que ningú ha classificat. */
-    static final String UNCATEGORIZED = "Altres";
+    static final String UNCATEGORIZED = Category.UNCATEGORIZED;
 
     /** Quants moviments es miren cada vegada. Els que quedin surten a la tanda següent. */
     static final int MAX_TRANSACTIONS = 40;

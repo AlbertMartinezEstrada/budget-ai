@@ -34,6 +34,7 @@ public class FinancialGoalService {
 
     @Transactional
     public FinancialGoal createGoal(FinancialGoal goal) {
+        requireValid(goal);
         return financialGoalRepository.save(goal);
     }
 
@@ -48,8 +49,15 @@ public class FinancialGoalService {
                     if (updatedGoal.getTargetAmount() != null) goal.setTargetAmount(updatedGoal.getTargetAmount());
                     if (updatedGoal.getCurrentAmount() != null) goal.setCurrentAmount(updatedGoal.getCurrentAmount());
                     if (updatedGoal.getTargetDate() != null) goal.setTargetDate(updatedGoal.getTargetDate());
-                    if (updatedGoal.getCompleted() != null) goal.setCompleted(updatedGoal.getCompleted());
+                    if (Boolean.TRUE.equals(updatedGoal.getClearTargetDate())) goal.setTargetDate(null);
+                    if (updatedGoal.getCompleted() != null) {
+                        goal.setCompleted(updatedGoal.getCompleted());
+                    } else if (updatedGoal.getTargetAmount() != null || updatedGoal.getCurrentAmount() != null) {
+                        // Pujar l'objectiu d'una meta completada la torna a obrir.
+                        goal.setCompleted(isReached(goal));
+                    }
                     if (updatedGoal.getAccount() != null) goal.setAccount(updatedGoal.getAccount());
+                    requireValid(goal);
                     return financialGoalRepository.save(goal);
                 })
                 .orElseThrow(() -> new NotFoundException("not-found.goal", id));
@@ -65,14 +73,31 @@ public class FinancialGoalService {
                     goal.setCurrentAmount(current.add(amount));
 
                     // Marcar como completado si se alcanzó el objetivo
-                    if (goal.getTargetAmount() != null
-                            && goal.getCurrentAmount().compareTo(goal.getTargetAmount()) >= 0) {
+                    if (isReached(goal)) {
                         goal.setCompleted(true);
                     }
 
                     return financialGoalRepository.save(goal);
                 })
                 .orElseThrow(() -> new NotFoundException("not-found.goal", id));
+    }
+
+    private static boolean isReached(FinancialGoal goal) {
+        return goal.getTargetAmount() != null && goal.getCurrentAmount() != null
+                && goal.getCurrentAmount().compareTo(goal.getTargetAmount()) >= 0;
+    }
+
+    private static void requireValid(FinancialGoal goal) {
+        if (goal.getName() == null || goal.getName().isBlank()) {
+            throw new InvalidInputException("common.name-missing");
+        }
+        InputLimits.requireNameFits(goal.getName(), InputLimits.NAME);
+        if (goal.getTargetAmount() == null || goal.getTargetAmount().signum() <= 0) {
+            throw new InvalidInputException("goals.target-positive");
+        }
+        if (goal.getCurrentAmount() != null && goal.getCurrentAmount().signum() < 0) {
+            throw new InvalidInputException("goals.saved-not-negative");
+        }
     }
 
     @Transactional

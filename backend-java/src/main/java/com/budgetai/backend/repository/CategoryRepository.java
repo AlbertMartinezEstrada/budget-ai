@@ -9,6 +9,9 @@ import java.util.Optional;
 public interface CategoryRepository extends JpaRepository<Category, Long> {
     Optional<Category> findByName(String name);
 
+    /** Els que es diuen igual sense mirar majúscules: «transport» i «Transport» són la mateixa. */
+    List<Category> findAllByNameIgnoreCase(String name);
+
     List<Category> findByParentId(Long parentId);
 
     /** Categories de primer nivell: grups i fulles sense grup. */

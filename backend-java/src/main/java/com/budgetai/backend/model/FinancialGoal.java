@@ -46,6 +46,14 @@ public class FinancialGoal {
     @JsonProperty("data_objectiu")
     private LocalDate targetDate;
 
+    /**
+     * Només a les peticions: treu la data límit. Una actualització parcial no
+     * distingeix una data buida d'una que no s'ha enviat.
+     */
+    @Transient
+    @JsonProperty(value = "treure_data_objectiu", access = JsonProperty.Access.WRITE_ONLY)
+    private Boolean clearTargetDate;
+
     @Column(name = "completat")
     @JsonProperty("completat")
     private Boolean completed;

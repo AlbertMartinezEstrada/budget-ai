@@ -157,7 +157,7 @@ class ManualTransactionIntegrationTest extends AbstractIntegrationTest {
         transactionController.createTransaction(manual("12.50", "EXPENSE"));
         Long id = transactionRepository.findAll().get(0).getId();
 
-        transactionController.deleteTransaction(id);
+        transactionController.deleteTransaction(id, false);
 
         // No n'hi ha prou d'esborrar la fila: el saldo es va moure en desar-la
         // i quedaria descompensat per sempre.
@@ -171,7 +171,7 @@ class ManualTransactionIntegrationTest extends AbstractIntegrationTest {
         transactionController.createTransaction(manual("200.00", "INCOME"));
         Long id = transactionRepository.findAll().get(0).getId();
 
-        transactionController.deleteTransaction(id);
+        transactionController.deleteTransaction(id, false);
 
         assertThat(balance()).isEqualByComparingTo("1000.00");
     }
@@ -183,7 +183,7 @@ class ManualTransactionIntegrationTest extends AbstractIntegrationTest {
         transactionController.createTransaction(manual("10.00", "INCOME"));
 
         for (Transaction transaction : List.copyOf(transactionRepository.findAll())) {
-            transactionController.deleteTransaction(transaction.getId());
+            transactionController.deleteTransaction(transaction.getId(), false);
         }
 
         // Amb double, anar i tornar deixava restes com 999.9999999999999.
@@ -289,7 +289,7 @@ class ManualTransactionIntegrationTest extends AbstractIntegrationTest {
     @Test
     @DisplayName("Esborrar un moviment que no existeix diu quin no existeix i no toca el saldo")
     void deletingSomethingMissingSaysWhat() {
-        assertThatThrownBy(() -> transactionController.deleteTransaction(999_999L))
+        assertThatThrownBy(() -> transactionController.deleteTransaction(999_999L, false))
                 .isInstanceOf(NotFoundException.class)
                 .hasMessageContaining("el moviment 999999");
 

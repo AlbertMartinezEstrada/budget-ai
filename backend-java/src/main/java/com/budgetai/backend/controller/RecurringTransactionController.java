@@ -56,8 +56,12 @@ public class RecurringTransactionController {
     @PostMapping("/process")
     public ResponseEntity<?> processDueRecurringTransactions() {
         try {
-            recurringTransactionService.processDueRecurringTransactions();
-            return ResponseEntity.ok(Map.of("message", Messages.get("recurring.processed")));
+            RecurringTransactionService.ProcessResult result =
+                    recurringTransactionService.processDueRecurringTransactions();
+            return ResponseEntity.ok(Map.of(
+                    "message", Messages.get("recurring.processed"),
+                    "creats", result.created(),
+                    "sense_compte", result.withoutAccount()));
         } catch (Exception exception) {
             return ResponseEntity.internalServerError().body(Map.of("error",
                     ClientErrors.messageFor(exception, "Processar recurrents")));

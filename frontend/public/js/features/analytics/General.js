@@ -429,7 +429,7 @@ function merchantCard(title, merchants, key) {
             <ul class="space-y-2">
                 ${list.map((merchant, index) => `<li>
                     <div class="flex items-center justify-between gap-3 text-sm">
-                        <span>${escapeHtml(merchant.nom)}</span>
+                        <span class="wrap-anywhere">${escapeHtml(merchant.nom)}</span>
                         <span class="whitespace-nowrap">
                             <span class="font-medium">${key === 'moviments' ? escapeHtml(t('general.times', { count: merchant.moviments })) : formatCurrency(merchant.total)}</span>
                             <span class="text-xs text-slate-500 dark:text-slate-400">
@@ -464,7 +464,7 @@ function smallExpensesCard(small) {
             <p class="text-xs text-slate-500 dark:text-slate-400 mb-1">${t('general.small-most')}</p>
             <ul class="text-sm divide-y divide-slate-100 dark:divide-slate-700">
                 ${merchants.map(merchant => `<li class="flex justify-between gap-3 py-1">
-                    <span>${escapeHtml(merchant.nom)}</span>
+                    <span class="wrap-anywhere">${escapeHtml(merchant.nom)}</span>
                     <span class="whitespace-nowrap">${formatCurrency(merchant.total)}
                         <span class="text-xs text-slate-500 dark:text-slate-400">${escapeHtml(t('general.times', { count: merchant.moviments }))}</span></span>
                 </li>`).join('')}

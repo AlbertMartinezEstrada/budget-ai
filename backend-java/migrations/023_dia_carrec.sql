@@ -1,0 +1,11 @@
+-- El dia del mes en què toca un recurrent.
+--
+-- Un de mensual del 31 de gener passava al 28 de febrer i ja s'hi quedava: el
+-- càrrec següent es calculava des de l'última data, ja retallada. Ara es recorda
+-- el dia triat.
+--
+-- Els que ja hi ha queden a NULL i fan servir el dia de la pròxima data. Si un
+-- s'havia quedat al 28, n'hi ha prou de corregir-li la pròxima data a Recurrents.
+--
+-- Es pot aplicar dues vegades: IF NOT EXISTS.
+ALTER TABLE recurring_transactions ADD COLUMN IF NOT EXISTS dia_carrec INTEGER;

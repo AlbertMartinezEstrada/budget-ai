@@ -27,6 +27,12 @@ import lombok.AllArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class Category {
+    /**
+     * On va el que ningú no ha classificat. Es busca pel nom des de la
+     * importació, la IA i l'anàlisi, i per això no es pot canviar ni esborrar.
+     */
+    public static final String UNCATEGORIZED = "Altres";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

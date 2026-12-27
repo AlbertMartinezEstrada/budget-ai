@@ -67,6 +67,12 @@ public class TransactionPartService {
         return !partRepository.findByTransactions(List.of(transactionId)).isEmpty();
     }
 
+    /** Treu les parts d'un moviment que s'esborrarà. */
+    @Transactional
+    public void deleteOf(Long transactionId) {
+        partRepository.deleteAll(partRepository.findByTransactions(List.of(transactionId)));
+    }
+
     /**
      * Substitueix les parts d'un moviment per les que arriben.
      *

@@ -34,7 +34,7 @@ test/                 tests con el ejecutor integrado de Node
 
 ```bash
 npm ci                 # instalar exactamente las versiones del lockfile
-npm test               # 148 tests (hace falta npm ci antes: compilan Tailwind)
+npm test               # 156 tests (hace falta npm ci antes: compilan Tailwind)
 npm run build:assets   # regenerar tailwind.css, las fuentes y Chart.js de public/vendor
 npm run test:navegador # todas las vistas en Chromium; solo contra una base de datos de prueba
 ```
@@ -75,6 +75,13 @@ cifras de otro mes sin avisar.
 **Un formulario que guarda** engancha su `submit` con `submitOnce()`
 (`js/submitOnce.js`): bloquea el botón hasta que acaba. Sin él, un doble clic
 creaba dos transferencias y movía el dinero dos veces.
+
+**Una fecha para un `<input type="date">`** sale de `dateInputValue()`
+(`js/dates.js`), que usa el día local. Con `toISOString()` sale el día en UTC, y
+de madrugada en España era el de ayer. Un test comprueba que ninguna vista lo use.
+
+**Escape y el foco de los formularios** ya van solos (`js/modalKeyboard.js`,
+enganchado en `app.js`): basta con que el modal tenga un botón de cancelar.
 
 **Todo tiene que caber en el móvil.** Por debajo de 768 px (el `md` de Tailwind)
 la barra lateral es un menú plegado, y abajo hay una barra (`.bottom-nav`) con

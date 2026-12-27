@@ -469,4 +469,64 @@ class BankReaderServiceTest {
         assertThat(BankReaderService.delimiterOf("\"Data; hora\",\"Concepte\",\"Import\"")).isEqualTo(',');
         assertThat(BankReaderService.delimiterOf("Fecha\tConcepto\tImporte")).isEqualTo('\t');
     }
+
+    private Transaction readAmount(String amount) throws Exception {
+        return parse("Fecha;Concepto;Importe\n01/07/2026;COMPRA;" + amount + "\n").getFirst();
+    }
+
+    @Test
+    @DisplayName("Els negatius escrits d'una altra manera també són despeses")
+    void everyNegativeFormatIsAnExpense() throws Exception {
+        for (String amount : List.of("-45,30", "\u221245,30", "(45,30)", "45,30-", "- 45,30 €", "€ -45,30", "-45,30 EUR", "(45,30 €)")) {
+            Transaction expense = readAmount(amount);
+            assertThat(expense.getType()).as(amount).isEqualTo("EXPENSE");
+            assertThat(expense.getAmount()).as(amount).isEqualByComparingTo("45.30");
+        }
+        assertThat(readAmount("+1 234,56 €").getType()).isEqualTo("INCOME");
+        assertThat(readAmount("+1 234,56 €").getAmount()).isEqualByComparingTo("1234.56");
+    }
+
+    @Test
+    @DisplayName("Un import que no s'entén, o que falta, atura la importació dient la línia")
+    void unreadableAmountsStopTheImport() {
+        for (String amount : List.of("abc", "", "1e3", "(20,00", "12..5,3,1", "--5")) {
+            assertThatThrownBy(() -> readAmount(amount)).as(amount)
+                    .isInstanceOf(InvalidInputException.class).hasMessageContaining("2");
+        }
+    }
+
+    @Test
+    @DisplayName("Una fila tallada diu quina columna falta, no el text de la llibreria")
+    void shortRowsNameTheMissingColumn() {
+        assertThatThrownBy(() -> parse("Fecha;Concepto;Importe\n01/07/2026;COMPRA\n"))
+                .isInstanceOf(InvalidInputException.class).hasMessageContaining("falta la columna «Importe»");
+    }
+
+    @Test
+    @DisplayName("Una data que no existeix atura la importació en comptes de canviar-se")
+    void impossibleDateIsRejected() {
+        assertThatThrownBy(() -> parse("Fecha;Concepto;Importe\n31/02/2026;COMPRA;-1,00\n"))
+                .isInstanceOf(InvalidInputException.class).hasMessageContaining("31/02/2026");
+    }
+
+    @Test
+    @DisplayName("El mateix extracte en UTF-8 i en Windows-1252 dona els mateixos moviments")
+    void windowsEncodingKeepsAccents() throws Exception {
+        String statement = "Fecha;Concepto;Importe\n01/07/2026;CAFÈ NIÑO;-3,00 €\n";
+        Transaction utf8 = parse(statement).getFirst();
+        Transaction windows = service.readBankCsv(new MockMultipartFile("file", "extracte.csv", "text/csv",
+                statement.getBytes(java.nio.charset.Charset.forName("windows-1252")))).getFirst();
+
+        assertThat(windows.getOriginalConcept()).isEqualTo("CAFÈ NIÑO");
+        assertThat(windows.getVerificationHash()).isEqualTo(utf8.getVerificationHash());
+    }
+
+    @Test
+    @DisplayName("Revolut: la moneda de cada fila es recorda, per avisar si no és la del compte")
+    void revolutCurrencyIsRead() throws Exception {
+        List<Transaction> read = readRevolut(
+                "Pagamento com cartão,Atual,2026-08-01 10:59:05,2026-08-04 09:13:10,WOO,-3.50,0.00,USD,CONCLUÍDA,0.00");
+
+        assertThat(read.getFirst().getStatementCurrency()).isEqualTo("USD");
+    }
 }

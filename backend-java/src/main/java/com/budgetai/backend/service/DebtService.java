@@ -150,16 +150,24 @@ public class DebtService {
      *
      * Els moviments no s'esborren: van passar de debò i el saldo del compte en
      * depèn. Només deixen de dir de quin deute són.
+     *
+     * @param countAgain perquè tornin a comptar al pressupost. El que m'han de
+     *                   tornar no compta, i sense deute aquells diners no
+     *                   sortien ni com a despesa ni com a deute
      */
     @Transactional
-    public void delete(Long id) {
+    public void delete(Long id, boolean countAgain) {
         Debt debt = find(id);
         for (Transaction transaction : transactionRepository.findByDebtOrderedByDate(id)) {
             transaction.setDebt(null);
+            transaction.setDebtReceipt(null);
+            // Un traspàs entre comptes del dia a dia no compta amb deute ni sense.
+            if (countAgain && !transaction.isTransfer()) transaction.setExcludedFromBudget(false);
             transactionRepository.save(transaction);
         }
         for (TransactionPart part : partRepository.findByDebt(id)) {
             part.setDebt(null);
+            if (countAgain) part.setExcludedFromBudget(false);
             partRepository.save(part);
         }
         debtRepository.delete(debt);
@@ -404,6 +412,7 @@ public class DebtService {
             throw new InvalidInputException("debts.name-missing");
         }
         debt.setName(debt.getName().trim());
+        InputLimits.requireNameFits(debt.getName(), InputLimits.NAME);
         if (debt.getDirection() == null || !DIRECTIONS.contains(debt.getDirection())) {
             throw new InvalidInputException("debts.direction-missing");
         }

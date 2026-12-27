@@ -1,5 +1,6 @@
 import { getPossibleRepeats, deleteTransaction, formatCurrency, escapeHtml } from '../../api.js';
 import { t, formatDate } from '../../i18n.js';
+import { askUndoDebts } from './undoDebts.js';
 
 /**
  * L'avís de moviments que podrien estar desats dues vegades, a Transaccions.
@@ -122,7 +123,8 @@ export function setUpPossibleRepeats(container, { onDeleted }) {
             if (!confirm(t('repeated.confirm-delete'))) return;
             container.querySelectorAll('button').forEach(other => { other.disabled = true; });
             try {
-                await deleteTransaction(Number(button.dataset.id));
+                const id = Number(button.dataset.id);
+                await deleteTransaction(id, await askUndoDebts(id));
                 await onDeleted();
             } catch (failure) {
                 await refresh();

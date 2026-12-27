@@ -1,9 +1,11 @@
 package com.budgetai.backend.repository;
 
+import com.budgetai.backend.model.Category;
 import com.budgetai.backend.model.Transaction;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -17,9 +19,10 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long>,
 
     List<Transaction> findAllByOrderByDateDesc();
 
-    // Per comprovar duplicats per hash
-    Optional<Transaction> findByVerificationHash(String hash);
-
+    /**
+     * Per comprovar duplicats. Pot tornar més d'una fila per hash: la mateixa
+     * línia pot estar desada en dos comptes.
+     */
     List<Transaction> findByVerificationHashIn(Collection<String> hashes);
 
     long countByAccountId(Long accountId);
@@ -91,4 +94,8 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long>,
             + " GROUP BY category.name ORDER BY count(transaction) DESC, category.name")
     List<CategoryUse> findCategoriesUsedFor(@Param("text") String text, @Param("uncategorized") String uncategorized,
                                             Pageable page);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE Transaction transaction SET transaction.category = :target, transaction.categoryName = :targetName WHERE transaction.category.id = :sourceId")
+    void moveToCategory(@Param("sourceId") Long sourceId, @Param("target") Category target, @Param("targetName") String targetName);
 }

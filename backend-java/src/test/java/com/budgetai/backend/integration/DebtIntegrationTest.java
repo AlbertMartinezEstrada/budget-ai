@@ -177,7 +177,7 @@ class DebtIntegrationTest extends AbstractIntegrationTest {
         Debt debt = createDebt(false);
         recordMovement("EXPENSE", "100.00", LocalDate.of(2026, 10, 5), debt.getId());
 
-        debtController.delete(debt.getId());
+        debtController.delete(debt.getId(), false);
 
         assertThat(debtRepository.findAll()).isEmpty();
         List<Transaction> movements = transactionRepository.findAll();
@@ -403,7 +403,7 @@ class DebtIntegrationTest extends AbstractIntegrationTest {
         Debt debt = createPastDebt();
         debtController.removeReceipt(debt.getId(), new DebtController.ReceiptRemoval(JANUARY_5, false));
 
-        debtController.delete(debt.getId());
+        debtController.delete(debt.getId(), false);
 
         assertThat(removedReceiptRepository.findAll()).isEmpty();
     }

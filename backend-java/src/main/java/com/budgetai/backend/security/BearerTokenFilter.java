@@ -13,28 +13,36 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.Locale;
 
 /**
- * El token del servidor MCP: Authorization: Bearer amb MCP_TOKEN.
+ * Un token fix a Authorization: Bearer, per al servidor MCP (MCP_TOKEN) i per
+ * preguntar a l'assistent des d'una altra web (ASSISTANT_TOKEN).
  *
- * És un altre que el de la sessió, i no serveix per a res més: qui el tingui pot
- * consultar les despeses amb les eines de McpTools, però no entrar a l'aplicació
- * ni canviar res. Sense MCP_TOKEN no hi entra ningú.
+ * És un altre que el de la sessió, i cada un només obre la seva ruta
+ * (SecurityConfig): qui el tingui pot consultar les despeses, però no entrar a
+ * l'aplicació ni canviar res. Sense token configurat no hi entra ningú.
  *
  * No és un @Component: Spring Boot el posaria a totes les rutes.
  */
-class McpTokenFilter extends OncePerRequestFilter {
+class BearerTokenFilter extends OncePerRequestFilter {
 
     static final int MIN_TOKEN_LENGTH = 32;
     private static final String BEARER = "Bearer ";
 
     private final byte[] token;
+    private final String role;
 
-    McpTokenFilter(String token) {
+    /**
+     * @param variable la variable del .env d'on surt, per dir quina s'ha de corregir
+     * @param role     el rol que dona, sense "ROLE_"
+     */
+    BearerTokenFilter(String token, String variable, String role) {
+        this.role = role;
         String configured = token == null ? "" : token.strip();
         if (!configured.isEmpty() && configured.length() < MIN_TOKEN_LENGTH) {
-            throw new IllegalStateException("app.mcp.token ha de tenir com a mínim " + MIN_TOKEN_LENGTH
-                    + " caràcters (en té " + configured.length() + "). Definiu MCP_TOKEN al fitxer .env, o traieu-lo.");
+            throw new IllegalStateException(variable + " ha de tenir com a mínim " + MIN_TOKEN_LENGTH
+                    + " caràcters (en té " + configured.length() + "). Canvieu-lo al fitxer .env, o traieu-lo.");
         }
         this.token = configured.getBytes(StandardCharsets.UTF_8);
     }
@@ -44,7 +52,7 @@ class McpTokenFilter extends OncePerRequestFilter {
                                     FilterChain filterChain) throws ServletException, IOException {
         if (matches(request.getHeader(HttpHeaders.AUTHORIZATION))) {
             SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
-                    "mcp", null, AuthorityUtils.createAuthorityList("ROLE_MCP")));
+                    role.toLowerCase(Locale.ROOT), null, AuthorityUtils.createAuthorityList("ROLE_" + role)));
         }
         filterChain.doFilter(request, response);
     }
