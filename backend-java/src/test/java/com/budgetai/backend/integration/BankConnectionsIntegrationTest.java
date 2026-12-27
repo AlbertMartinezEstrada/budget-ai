@@ -300,14 +300,23 @@ class BankConnectionsIntegrationTest extends AbstractIntegrationTest {
         Long revolutBank = connect().get("comptes").get(0).get("id").asLong();
         assign(revolutBank, revolut);
 
+        // Com Trade Republic: arriba abans que l'altra pota i sense dir què és.
+        String received = line(TODAY, "CRDT", "100.00", "").replace("[\"\"]", "[]");
+        BANK.on("GET /accounts/uid-2/transactions", statement(received));
         BANK.on(TRANSACTIONS, statement(line(TODAY, "DBIT", "100.00", "TRANSF REVOLUT")));
-        BANK.on("GET /accounts/uid-2/transactions", statement(line(TODAY, "CRDT", "100.00", "RECARREGA")));
-        assertThat(sync(principalBank).get("saved").asInt()).isEqualTo(1);
         assertThat(sync(revolutBank).get("per_revisar").asInt()).isEqualTo(1);
+        assertThat(sync(principalBank).get("saved").asInt()).isEqualTo(1);
 
         assertThat(balance()).isEqualByComparingTo("900.00");
         assertThat(accounts.findById(revolut.getId()).orElseThrow().getCurrentBalance()).isEqualByComparingTo("100.00");
-        assertThat(review(revolutBank).get("data").get(0).get("traspas_registrat").isNull()).isFalse();
+        // El traspàs ja l'explica: no hi ha res per revisar.
+        assertThat(review(revolutBank).get("data").size()).isZero();
+
+        // Una altra entrada igual l'endemà ja no pot ser aquell traspàs: s'ha de preguntar.
+        BANK.on("GET /accounts/uid-2/transactions",
+                statement(received, received.replace(TODAY.toString(), TODAY.minusDays(1).toString())));
+        assertThat(sync(revolutBank).get("per_revisar").asInt()).isEqualTo(1);
+        assertThat(accounts.findById(revolut.getId()).orElseThrow().getCurrentBalance()).isEqualByComparingTo("100.00");
     }
 
     @Test

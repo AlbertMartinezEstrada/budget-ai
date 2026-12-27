@@ -11,6 +11,7 @@ import com.budgetai.backend.repository.BankLineRepository;
 import com.budgetai.backend.repository.TransactionRepository;
 import com.budgetai.backend.service.AiEngineService;
 import com.budgetai.backend.service.ConflictException;
+import com.budgetai.backend.service.InternalTransferService;
 import com.budgetai.backend.service.RepeatedTransactionService;
 import com.budgetai.backend.service.StatementImportService;
 import com.budgetai.backend.service.TransactionLedger;
@@ -24,6 +25,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -186,8 +188,40 @@ public class BankSyncService {
             saved = 0;
             inTransaction.executeWithoutResult(status -> storeLines(bankAccount.getId(), toReview, gone, now));
         }
+        // De tots els comptes: el traspàs que s'acaba de desar pot explicar una línia que ja esperava en un altre.
+        bankAccounts.findByAccountIsNotNullOrderById().forEach(this::settleTransferLegs);
         int pending = Math.toIntExact(bankLines.countByBankAccountIdAndStatus(bankAccount.getId(), BankLine.Status.PENDING));
         return new SyncResult(saved, pending, null);
+    }
+
+    /**
+     * L'altra pota d'un traspàs ja desat no és cap decisió: aquells diners ja han mogut els dos saldos.
+     * Sense això, un compte on només entren i surten diners propis demanaria revisar-ho tot.
+     *
+     * Si el compte té una altra línia igual aquells dies, el traspàs podria ser el de l'altra: es pregunta.
+     */
+    private void settleTransferLegs(BankAccount bankAccount) {
+        inTransaction.executeWithoutResult(status -> {
+            List<BankLine> lines = bankLines.findByBankAccountIdOrderByDateDescIdDesc(bankAccount.getId());
+            List<BankLine> pending = lines.stream().filter(line -> line.getStatus() == BankLine.Status.PENDING).toList();
+            if (pending.isEmpty()) return;
+            List<Transaction> candidates = pending.stream().map(BankLine::toTransaction).toList();
+            statementImport.prepareForReview(candidates, bankAccount.getAccount(),
+                    lines.stream().map(BankLine::getHash).collect(Collectors.toSet()), true);
+            for (int index = 0; index < pending.size(); index++) {
+                BankLine line = pending.get(index);
+                Transaction candidate = candidates.get(index);
+                if (candidate.getRegisteredTransferId() == null || candidate.getStatementCurrency() != null) continue;
+                if (lines.stream().anyMatch(other -> other != line && couldBeTheSameLeg(other, line))) continue;
+                line.setStatus(BankLine.Status.SAVED);
+                bankLines.save(line);
+            }
+        });
+    }
+
+    private static boolean couldBeTheSameLeg(BankLine first, BankLine second) {
+        return first.getType().equals(second.getType()) && first.getAmount().compareTo(second.getAmount()) == 0
+                && Math.abs(ChronoUnit.DAYS.between(first.getDate(), second.getDate())) <= 2 * InternalTransferService.MATCHING_DAYS;
     }
 
     private void storeLines(Long bankAccountId, List<BankLine> newLines, List<BankLine> gone, Instant now) {

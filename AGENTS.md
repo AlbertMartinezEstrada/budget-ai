@@ -384,12 +384,13 @@ camino**: `BankStatementReader` da las mismas líneas que un CSV y pasan por
 `StatementImportService` y `TransactionLedger`. No hagas otro. Cuatro cosas que
 no se ven:
 
-- **Se guarda solo lo que está claro.** Lo que parece repetido, un traspaso ya
-  registrado, sin concepto, en otra moneda o con categoría dudosa queda en
+- **Se guarda solo lo que está claro.** Lo que parece repetido, sin concepto, en otra moneda o con categoría dudosa queda en
   `bank_lines` como `PENDING` y no mueve ningún saldo hasta que se revisa. Aquí
   nadie mira antes de guardar: ante la duda, a revisar.
 - **`bank_lines` recuerda cada línea vista**, también la descartada y la que el
   usuario borró después. Sin eso, volvería en la consulta siguiente.
+- **La otra mitad de un traspaso ya guardado se cierra sola** (`settleTransferLegs`),
+  salvo que haya otra línea igual esos días: el traspaso solo puede explicar una.
 - **Un pago con tarjeta puede llegar dos veces**, como autorización y como cargo,
   con textos distintos. Por eso `RepeatedTransactionService` es más estricto con
   las líneas de una conexión (`fromConnection`).

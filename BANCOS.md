@@ -17,7 +17,7 @@ la importación de extractos en CSV sigue igual que siempre.
 | imagin | Conectado. Si la autorización falla en el ordenador, abre el enlace en el móvil |
 | Revolut | Conectado |
 | ActivoBank (Portugal) | Conectado. Un pago con tarjeta puede llegar dos veces, con textos distintos: el segundo se queda para revisar |
-| Trade Republic | **Mejor con CSV.** Por la conexión solo llegan la fecha, el importe y el sentido, sin concepto: no se podría saber qué es cada movimiento |
+| Trade Republic | Conectado, si ahí solo entra y sale dinero tuyo. Llegan la fecha, el importe y el sentido, **sin concepto**: lo que no sea un traspaso reconocido habrá que revisarlo a mano. Si pagas o inviertes desde ahí, mejor el CSV |
 
 Es lo que cuentan otros proyectos que usan el mismo servicio; no está probado
 con cuentas reales desde aquí.
@@ -66,6 +66,20 @@ En **Importar CSV**, arriba del todo:
 En un servidor con HTTPS ([DESPLIEGUE.md](DESPLIEGUE.md)) no hay que pegar nada:
 la Redirect URL es `https://tu-dominio/` y la aplicación termina sola.
 
+### Antes de conectar: los traspasos
+
+Pasar dinero de imagin a Trade Republic no es un gasto, pero el banco no lo dice.
+En **Importar CSV → Reglas de importación**, crea una regla por cada cuenta tuya a
+la que envías dinero: el texto que pone tu banco y la cuenta a la que va. Así el
+traspaso mueve las dos cuentas, y cuando llega la otra mitad se reconoce sola y no
+hay que revisarla.
+
+**Lo que inviertes en Revolut** sale de la cuenta normal hacia la de inversión.
+Crea en Cuentas una de tipo Inversiones (por ejemplo, «Revolut Inversión») y una
+regla con el texto que pone Revolut. Entonces cuenta como ahorro e inversión y no
+como gasto. El texto exacto se ve en los primeros movimientos que lleguen; si alguno
+ya se ha guardado como gasto, edítalo y ponle la cuenta del traspaso.
+
 ## Qué pasa después
 
 Cada cuenta se consulta sola cada ocho horas, mientras la aplicación esté
@@ -76,7 +90,6 @@ Lo que está claro se guarda solo. Lo demás espera en **Revisar**, con la misma
 tabla que un extracto, y el Panel lo avisa:
 
 - lo que se parece a un movimiento que ya tienes (mismo importe, ±3 días y otro texto);
-- la otra mitad de un traspaso entre tus cuentas;
 - lo que viene sin concepto o en otra moneda;
 - lo que la IA no sabe clasificar con seguridad.
 
