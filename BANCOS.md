@@ -3,9 +3,28 @@
 Con esto, los movimientos llegan solos: no hace falta bajar el extracto ni
 subirlo. Los bancos no dan acceso directo a un particular, así que se pasa por
 [Enable Banking](https://enablebanking.com), un servicio autorizado que es
-gratuito para conectar tus propias cuentas. **Solo se puede leer**: ni la
-aplicación ni Enable Banking pueden mover dinero, y tu contraseña del banco solo
-la escribes en la web del banco.
+gratuito para conectar tus propias cuentas. El permiso que se pide es **solo para
+leer** cuentas y movimientos, y esta aplicación nunca te pide la contraseña del
+banco.
+
+## Dónde escribes la contraseña
+
+**Depende del banco, y no siempre está garantizado que sea en su web.** Enable
+Banking admite tres maneras: que el banco te lleve a su propia web (*redirect*), que
+confirmes en su app (*decoupled*) o que escribas los datos en una página de Enable
+Banking (*embedded*).
+
+Antes de salir hacia el banco, la aplicación pregunta a Enable Banking cuál usa y te
+lo dice. Si no lo confirma, te avisa en rojo. En cualquier caso, **mira la barra de
+direcciones antes de escribir nada**: si no es la web de tu banco, cierra la página
+y sigue con el CSV. Haz lo mismo al enlazar las cuentas en el panel de Enable
+Banking.
+
+Enable Banking dice que en
+[España](https://enablebanking.com/docs/markets/es/) (nombra a CaixaBank, el grupo
+de imagin) y en [Portugal](https://enablebanking.com/docs/markets/pt/) (nombra a
+Millennium BCP, el grupo de ActivoBank) lo habitual es *redirect*. De imagin,
+ActivoBank, Revolut y Trade Republic en concreto no lo hemos podido confirmar.
 
 Los movimientos pasan por los servidores de Enable Banking. Si no quieres eso,
 la importación de extractos en CSV sigue igual que siempre.
@@ -53,8 +72,8 @@ La clave no se sube nunca a GitHub: `.gitignore` excluye `secrets/` y cualquier
 
 En **Importar CSV**, arriba del todo:
 
-1. **Conectar un banco**, elige el país y el banco, y **Abrir la web del banco**.
-2. Autoriza el acceso en el banco. Al acabar, el navegador va a una dirección
+1. **Conectar un banco**, elige el país y el banco, y **Autorizar el acceso**.
+2. Mira el aviso sobre dónde se escriben los datos y autoriza el acceso. Al acabar, el navegador va a una dirección
    que empieza por `https://localhost:3000/?…` y **dice que no se puede abrir**.
    Es normal: en casa la aplicación no tiene `https`.
 3. Copia la dirección entera de la barra, pégala en la aplicación y pulsa

@@ -15,7 +15,8 @@
   `moneda`, `account_id`, `des_de`, `actualitzat`, `error`, `per_revisar`).
   `error`: `LIMIT`, `EXPIRED`, `FAILED` o `null`
 - `GET /bank-connections/banks?country=ES` - Bancos del país: `nom` y `proves` (en pruebas)
-- `POST /bank-connections` - `{banc, pais}`. Devuelve la `url` donde autorizarlo; también renueva
+- `POST /bank-connections` - `{banc, pais}`. Devuelve la `url` donde autorizarlo y
+  `web_del_banc` (si consta que los datos solo se escriben en la web del banco); también renueva
 - `POST /bank-connections/finish` - `{code, state}` de la dirección de vuelta
 - `PUT /bank-connections/accounts/{id}` - `{account_id, des_de}`. Un `account_id` negativo la
   desvincula; sin `des_de`, desde hoy. **409** si esa cuenta ya recibe otra

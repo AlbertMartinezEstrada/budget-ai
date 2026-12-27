@@ -48,6 +48,7 @@ export async function setUpBankConnections(container, { accounts, onReview }) {
             </form>
             <form id="bank-return" class="hidden mt-4 space-y-4">
                 <p class="text-sm">${t('banks.step-authorise')}</p>
+                <p id="bank-credentials" class="text-sm"></p>
                 <a id="bank-link" class="btn btn-primary" target="_blank" rel="noopener noreferrer">${t('banks.open-bank')}</a>
                 <div class="form-group">
                     <label for="bank-address">${t('banks.step-paste')}</label>
@@ -106,10 +107,13 @@ export async function setUpBankConnections(container, { accounts, onReview }) {
 
     /** Demana l'adreça del banc i ensenya els dos passos que queden. */
     async function start(bank, country) {
-        const { url } = await startBankConnection(bank, country);
+        const { url, web_del_banc: signInAtBank } = await startBankConnection(bank, country);
         // Ve de fora: res que no sigui una pàgina web normal.
         if (!/^https:\/\//.test(url)) throw new Error(t('upload.unexpected-response'));
         container.querySelector('#bank-link').href = url;
+        const credentials = container.querySelector('#bank-credentials');
+        credentials.textContent = t(signInAtBank ? 'banks.credentials-at-bank' : 'banks.credentials-unknown', { bank });
+        credentials.classList.toggle('text-error', !signInAtBank);
         container.querySelector('#bank-address').value = '';
         form.classList.add('hidden');
         returnForm.classList.remove('hidden');

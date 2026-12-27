@@ -105,6 +105,25 @@ class BankConnectionsIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    @DisplayName("Només es diu que t'identifiques a la web del banc si Enable Banking ho confirma")
+    void saysWhereTheCredentialsAreTyped() throws Exception {
+        String redirect = "{\"psu_type\":\"personal\",\"approach\":\"REDIRECT\",\"hidden_method\":false}";
+        assertThat(signsInAtBank("[" + redirect + "]")).isTrue();
+        // El d'empreses i els amagats no els farà servir l'usuari.
+        assertThat(signsInAtBank("[" + redirect + ",{\"psu_type\":\"business\",\"approach\":\"EMBEDDED\",\"hidden_method\":false},"
+                + "{\"psu_type\":\"personal\",\"approach\":\"DECOUPLED\",\"hidden_method\":true}]")).isTrue();
+        assertThat(signsInAtBank("[" + redirect + "," + redirect.replace("REDIRECT", "DECOUPLED") + "]")).isFalse();
+        assertThat(signsInAtBank("[" + redirect.replace("}", ",\"credentials\":[{\"name\":\"userId\"}]}") + "]")).isFalse();
+        assertThat(signsInAtBank("[]")).isFalse();
+    }
+
+    private boolean signsInAtBank(String methods) throws Exception {
+        BANK.on("GET /aspsps", "{\"aspsps\":[{\"name\":\"Banc Inventat\",\"country\":\"ES\",\"auth_methods\":" + methods + "}]}");
+        return call(post("/bank-connections"), Map.of("banc", "Banc Inventat", "pais", "ES"), 200)
+                .get("web_del_banc").asBoolean();
+    }
+
+    @Test
     @DisplayName("Un codi que no hem demanat no s'accepta, i un de bo només serveix una vegada")
     void rejectsUnknownState() throws Exception {
         call(post("/bank-connections/finish"), Map.of("code", "codi", "state", "inventat"), 400);

@@ -431,7 +431,7 @@ export async function getBanks(country) {
     return handleResponse(await apiFetch(`/bank-connections/banks?country=${encodeURIComponent(country)}`));
 }
 
-/** @return {{url: string}} on s'ha d'anar a autoritzar-ho */
+/** @return {{url: string, web_del_banc: boolean}} on s'ha d'anar a autoritzar-ho, i si allà només s'escriu a la web del banc */
 export async function startBankConnection(banc, pais) {
     return handleResponse(await sendJson('/bank-connections', 'POST', { banc, pais }));
 }

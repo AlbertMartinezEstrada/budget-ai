@@ -612,6 +612,8 @@ class JsonContractTest {
                         "error", "per_revisar");
         assertThat(mapper.<JsonNode>valueToTree(new BankConnectionController.BankView("Banc", true)).propertyNames())
                 .containsExactlyInAnyOrder("nom", "proves");
+        assertThat(mapper.<JsonNode>valueToTree(new BankConnectionController.AuthorizationView("https://", true)).propertyNames())
+                .containsExactlyInAnyOrder("url", "web_del_banc");
         assertThat(mapper.<JsonNode>valueToTree(new BankConnectionController.ReviewView(2L, List.of(), 9)).propertyNames())
                 .containsExactlyInAnyOrder("account_id", "data", "fins_a");
     }

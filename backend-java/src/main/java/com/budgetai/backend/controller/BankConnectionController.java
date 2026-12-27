@@ -46,6 +46,9 @@ public class BankConnectionController {
     public record StartRequest(@JsonProperty("banc") String bankName, @JsonProperty("pais") String country) {
     }
 
+    public record AuthorizationView(@JsonProperty("url") String url, @JsonProperty("web_del_banc") boolean signInAtBank) {
+    }
+
     public record FinishRequest(@JsonProperty("code") String code, @JsonProperty("state") String state) {
     }
 
@@ -87,8 +90,9 @@ public class BankConnectionController {
     }
 
     @PostMapping
-    public Map<String, String> start(@RequestBody StartRequest request) {
-        return Map.of("url", connectionService.start(request.bankName(), request.country()));
+    public AuthorizationView start(@RequestBody StartRequest request) {
+        BankConnectionService.Authorization authorization = connectionService.start(request.bankName(), request.country());
+        return new AuthorizationView(authorization.url(), authorization.signInAtBank());
     }
 
     @PostMapping("/finish")

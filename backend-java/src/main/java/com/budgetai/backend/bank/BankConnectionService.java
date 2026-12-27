@@ -49,6 +49,9 @@ public class BankConnectionService {
         this.redirectUrl = redirectUrl;
     }
 
+    public record Authorization(String url, boolean signInAtBank) {
+    }
+
     public List<EnableBankingClient.Bank> banks(String country) {
         if (country == null || !country.matches("[A-Z]{2}")) throw new InvalidInputException("banks.country-invalid");
         return client.banks(country).stream()
@@ -60,10 +63,10 @@ public class BankConnectionService {
      * Comença a connectar un banc, o a renovar-ne el permís: és el mateix, i els
      * comptes que ja hi havia es reconeixen en acabar.
      *
-     * @return l'adreça on l'usuari ha d'anar a autoritzar-ho
+     * @return l'adreça on l'usuari ha d'anar a autoritzar-ho, i si allà s'identifica només a la web del banc
      */
     @Transactional
-    public String start(String bankName, String country) {
+    public Authorization start(String bankName, String country) {
         EnableBankingClient.Bank bank = banks(country).stream()
                 .filter(candidate -> candidate.name().equals(bankName))
                 .findFirst()
@@ -82,7 +85,8 @@ public class BankConnectionService {
         connection.setPendingState(UUID.randomUUID().toString());
         connection.setValidUntil(validUntil);
         connections.save(connection);
-        return client.startAuthorization(bank, validUntil, redirectUrl, connection.getPendingState());
+        return new Authorization(client.startAuthorization(bank, validUntil, redirectUrl, connection.getPendingState()),
+                bank.signInAtBank());
     }
 
     /**

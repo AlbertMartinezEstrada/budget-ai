@@ -40,8 +40,11 @@ public class EnableBankingClient {
     /** Un banc que tornés sempre una clau de continuació no ha de deixar-nos-hi per sempre. */
     private static final int MAX_PAGES = 100;
 
-    /** @param maximumConsent quant pot durar el permís, com a molt */
-    public record Bank(String name, String country, Duration maximumConsent, boolean beta) {
+    /**
+     * @param maximumConsent quant pot durar el permís, com a molt
+     * @param signInAtBank   si consta que tot s'escriu a la web del banc; fals si no, o si no se sap
+     */
+    public record Bank(String name, String country, Duration maximumConsent, boolean beta, boolean signInAtBank) {
     }
 
     public record SessionAccount(String uid, String identifier, String name, String iban, String currency) {
@@ -71,9 +74,25 @@ public class EnableBankingClient {
                 .queryParam("service", "AIS").encode().build().toUri();
         for (JsonNode bank : call(HttpMethod.GET, uri, null).path("aspsps")) {
             banks.add(new Bank(text(bank, "name"), text(bank, "country"),
-                    Duration.ofSeconds(bank.path("maximum_consent_validity").asLong(0)), bank.path("beta").asBoolean(false)));
+                    Duration.ofSeconds(bank.path("maximum_consent_validity").asLong(0)), bank.path("beta").asBoolean(false),
+                    signsInAtBank(bank.path("auth_methods"))));
         }
         return banks;
+    }
+
+    /**
+     * Amb DECOUPLED o EMBEDDED, o si el mètode demana dades abans, les recull una
+     * pàgina d'Enable Banking i no la del banc. L'usuari ho ha de saber abans d'anar-hi.
+     */
+    private static boolean signsInAtBank(JsonNode methods) {
+        boolean found = false;
+        for (JsonNode method : methods) {
+            if (method.path("hidden_method").asBoolean(false)) continue;
+            if (!"personal".equals(method.path("psu_type").asString("personal"))) continue;
+            if (!"REDIRECT".equals(method.path("approach").asString("")) || !method.path("credentials").isEmpty()) return false;
+            found = true;
+        }
+        return found;
     }
 
     /** @return l'adreça on l'usuari ha d'autoritzar l'accés, amb el seu banc */
