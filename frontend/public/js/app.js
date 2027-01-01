@@ -17,6 +17,7 @@ import { initSettings } from './features/settings/Settings.js';
 import { setUpMobileMenu } from './mobileMenu.js';
 import { setUpModalKeyboard } from './modalKeyboard.js';
 import { setUpTheme } from './theme.js';
+import { parseBankReturn } from './bankReturn.js';
 import { t, useLanguage, preferredLanguage, translatePage, REFERENCE_LANGUAGE } from './i18n.js';
 
 const VIEWS = [
@@ -179,6 +180,11 @@ async function startApp() {
         // Canviar d'idioma torna a pintar la vista oberta: els textos es
         // posen en pintar-la, i no hi ha cap estat que s'hagi de conservar.
         document.addEventListener('languageChanged', () => navigate(currentView(), currentSubview()));
+    }
+
+    // El banc torna a la pàgina d'inici amb un codi: qui l'espera és Importar.
+    if (parseBankReturn(window.location.search)) {
+        history.replaceState(null, '', `${window.location.pathname}${window.location.search}#upload`);
     }
 
     // Initial Load

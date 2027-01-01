@@ -31,9 +31,9 @@ docker compose logs -f backend        # logs
 scripts\backup.bat                    # copia de la base de datos (backup.sh fuera de Windows)
 scripts/migrate.sh                    # aplica las migraciones pendientes (copia antes; --estat para ver cuáles)
 
-cd backend-java && ./gradlew test              # 355 unitarios, sin Docker
-cd backend-java && ./gradlew integrationTest   # 271, requieren Docker
-cd frontend && npm test                        # 156
+cd backend-java && ./gradlew test              # 364 unitarios, sin Docker
+cd backend-java && ./gradlew integrationTest   # 292, requieren Docker
+cd frontend && npm test                        # 160
 cd frontend && npm run test:navegador          # todas las vistas en un navegador (ver abajo)
 ```
 
@@ -127,6 +127,7 @@ antes de asignar.
 ### 4. Lo que mueve dinero es `@Transactional` y relanza excepciones
 
 Tocan saldos `POST /transfers`, `DELETE /transfers/{id}`, `POST /confirm-upload`,
+la consulta de un banco conectado,
 `POST /recurring/process` y el alta, edición y borrado de un movimiento. Un traspaso entre cuentas mueve
 las dos.
 
@@ -378,6 +379,26 @@ se esperaba y qué formatos sabe leer. Nunca deja escapar la `CSVException` de c
 acababa en «Error intern» y una traza al log. `ClientErrors` apunta también
 estos errores del usuario en una línea `WARN`, con el fichero y la causa técnica.
 
+**Los bancos conectados (`bank/`, Enable Banking) son otra entrada del mismo
+camino**: `BankStatementReader` da las mismas líneas que un CSV y pasan por
+`StatementImportService` y `TransactionLedger`. No hagas otro. Cuatro cosas que
+no se ven:
+
+- **Se guarda solo lo que está claro.** Lo que parece repetido, sin concepto, en otra moneda o con categoría dudosa queda en
+  `bank_lines` como `PENDING` y no mueve ningún saldo hasta que se revisa. Aquí
+  nadie mira antes de guardar: ante la duda, a revisar.
+- **`bank_lines` recuerda cada línea vista**, también la descartada y la que el
+  usuario borró después. Sin eso, volvería en la consulta siguiente.
+- **La otra mitad de un traspaso ya guardado se cierra sola** (`settleTransferLegs`),
+  salvo que haya otra línea igual esos días: el traspaso solo puede explicar una.
+- **Un pago con tarjeta puede llegar dos veces**, como autorización y como cargo,
+  con textos distintos. Por eso `RepeatedTransactionService` es más estricto con
+  las líneas de una conexión (`fromConnection`).
+- **La clave privada vive en `secrets/`**, fuera de git, y solo la lee
+  `EnableBankingKey`. Ningún mensaje de error ni log la repite, ni tampoco lo que
+  responde el banco. Los tests usan `support/FakeEnableBanking`: nunca se llama al
+  de verdad.
+
 Las **reglas de importación** (`import_rules`) miran el concepto original y
 marcan solos los movimientos que no deben contar. Se aplican **después** de la
 IA —una regla es una decisión explícita del usuario y manda sobre lo que
@@ -470,6 +491,7 @@ fila no cuadra, no se importa nada y el mensaje dice cuál.
 
 - **`.env`** — está ignorado, y contiene credenciales de base de datos, la
   clave de Gemini y `JWT_SECRET`.
+- **`secrets/` y cualquier `.pem`** — la clave de Enable Banking lee tus cuentas.
 - **`notion_update.py`** — ignorado a propósito: tiene un token en claro.
 - Nada de credenciales en código, documentación ni ejemplos. Ya pasó dos veces:
   en `application.properties` y en el README.
@@ -553,6 +575,7 @@ un fichero con un token y hubo que deshacerlo.
 | [ARQUITECTURA.md](ARQUITECTURA.md) | Cómo funciona todo por dentro |
 | [HISTORIAL.md](HISTORIAL.md) | Los fallos corregidos y por qué existen estas reglas |
 | [AUTENTICACION.md](AUTENTICACION.md) | La sesión y sus límites |
+| [BANCOS.md](BANCOS.md) | Conectar los bancos para que los movimientos lleguen solos |
 | [MCP.md](MCP.md) | Consultar los gastos desde Claude Desktop |
 | [LIFERAY.md](LIFERAY.md) | Preguntar al asistente desde otra web, como un widget de Liferay |
 | [TESTING.md](TESTING.md) | Qué cubre cada test |

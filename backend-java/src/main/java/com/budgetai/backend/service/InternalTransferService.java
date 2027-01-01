@@ -59,7 +59,7 @@ public class InternalTransferService {
      * Dies de marge entre les dues potes. Un traspàs entre bancs pot sortir un
      * dia i arribar l'endemà o, en cap de setmana, tres dies després.
      */
-    private static final long MATCHING_DAYS = 3;
+    public static final long MATCHING_DAYS = 3;
 
     private final AccountRepository accountRepository;
     private final TransactionRepository transactionRepository;

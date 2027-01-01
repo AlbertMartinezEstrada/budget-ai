@@ -1,29 +1,24 @@
 package com.budgetai.backend.controller;
 
-import com.budgetai.backend.i18n.Message;
 import com.budgetai.backend.i18n.Messages;
 import com.budgetai.backend.model.Account;
-import com.budgetai.backend.model.Category;
 import com.budgetai.backend.model.Company;
 import com.budgetai.backend.model.Debt;
 import com.budgetai.backend.model.PossibleRepeat;
 import com.budgetai.backend.model.Transaction;
 import com.budgetai.backend.model.TransactionPart;
 import com.budgetai.backend.repository.AccountRepository;
-import com.budgetai.backend.repository.CategoryRepository;
 import com.budgetai.backend.repository.CompanyRepository;
 import com.budgetai.backend.repository.TransactionRepository;
-import com.budgetai.backend.service.AccountService;
 import com.budgetai.backend.service.AiEngineService;
 import com.budgetai.backend.service.BankReaderService;
-import com.budgetai.backend.service.CategoryHierarchyService;
 import com.budgetai.backend.service.DebtService;
-import com.budgetai.backend.service.ImportRuleService;
-import com.budgetai.backend.service.InputLimits;
 import com.budgetai.backend.service.InternalTransferService;
 import com.budgetai.backend.service.RepeatedTransactionService;
 import com.budgetai.backend.service.SharedExpenseService;
-import com.budgetai.backend.service.TransactionHasher;
+import com.budgetai.backend.service.StatementImportService;
+import com.budgetai.backend.service.GroupCategoryException;
+import com.budgetai.backend.service.TransactionLedger;
 import com.budgetai.backend.service.TransactionPartService;
 import com.budgetai.backend.service.TransactionsChanged;
 import com.budgetai.backend.service.InvalidInputException;
@@ -46,8 +41,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.time.LocalDate;
-import java.util.HashSet;
-import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -64,16 +57,10 @@ public class TransactionController {
     private BankReaderService bankReaderService;
 
     @Autowired
-    private TransactionHasher transactionHasher;
-
-    @Autowired
     private AiEngineService aiEngineService;
 
     @Autowired
     private TransactionRepository transactionRepository;
-
-    @Autowired
-    private CategoryRepository categoryRepository;
 
     @Autowired
     private CompanyRepository companyRepository;
@@ -82,20 +69,17 @@ public class TransactionController {
     private AccountRepository accountRepository;
 
     @Autowired
-    private AccountService accountService;
-
-    @Autowired
-    private CategoryHierarchyService categoryHierarchyService;
-
-    @Autowired
-    private ImportRuleService importRuleService;
-
-    @Autowired
     private DebtService debtService;
 
     /** Avisa la cerca per significat (TransactionIndexer) que hi ha moviments nous o canviats. */
     @Autowired
     private ApplicationEventPublisher eventPublisher;
+
+    @Autowired
+    private TransactionLedger ledger;
+
+    @Autowired
+    private StatementImportService statementImport;
 
     @Autowired
     private TransactionPartService transactionPartService;
@@ -108,22 +92,6 @@ public class TransactionController {
 
     @Autowired
     private SharedExpenseService sharedExpenseService;
-
-    /** El compte on va un moviment que no en diu cap. */
-    private Account defaultAccount() {
-        return accountRepository.findFirstByNameOrderById("Compte Principal")
-                .orElseGet(() -> accountRepository.findAll().stream().findFirst().orElse(null));
-    }
-
-    /**
-     * El compte d'un moviment, sencer. De la petició només n'arriba l'id, i per
-     * saber si un traspàs compta cal el tipus: un compte a mig carregar
-     * semblaria sempre del dia a dia.
-     */
-    private Account ownAccountOf(Transaction transaction, Account fallback) {
-        if (transaction.getAccount() == null || transaction.getAccount().getId() == null) return fallback;
-        return accountRepository.findById(transaction.getAccount().getId()).orElse(fallback);
-    }
 
     @GetMapping("/")
     public Map<String, String> readRoot() {
@@ -149,7 +117,7 @@ public class TransactionController {
             // veure-la a la pantalla de revisió.
             Account importAccount = accountId != null
                     ? accountRepository.findById(accountId).orElse(null)
-                    : defaultAccount();
+                    : ledger.defaultAccount();
             Long importAccountId = importAccount != null ? importAccount.getId() : null;
             Set<String> hashesInFile = initialTransactions.stream()
                     .map(Transaction::getVerificationHash).collect(Collectors.toSet());
@@ -170,28 +138,9 @@ public class TransactionController {
                 ));
             }
 
-            // 3. Classify with IA
+            // 3. La IA, i al damunt les regles, els traspassos i els repetits.
             List<Transaction> classifiedTransactions = aiEngineService.classifyTransactions(newTransactions);
-
-            // 4. I al damunt, les regles de l'usuari. Van després de la IA a
-            //    posta: una regla és una decisió explícita seva i ha de manar
-            //    sobre el que endevini el model.
-            importRuleService.apply(classifiedTransactions);
-
-            // 5. Els traspassos: els que ha marcat una regla, i les línies que
-            //    són l'altra pota d'un traspàs ja desat des de l'altre compte.
-            internalTransfers.prepareForReview(classifiedTransactions, importAccount);
-
-            // 6. El que s'assembla a un moviment que el compte ja té: el que
-            //    s'havia apuntat a mà, o el mateix extracte en un altre format.
-            repeatedTransactions.prepareForReview(classifiedTransactions, importAccount, hashesInFile);
-
-            // 7. La moneda només es diu si no és la del compte.
-            String accountCurrency = importAccount != null && importAccount.getCurrency() != null
-                    ? importAccount.getCurrency() : "EUR";
-            classifiedTransactions.stream()
-                    .filter(transaction -> accountCurrency.equalsIgnoreCase(transaction.getStatementCurrency()))
-                    .forEach(transaction -> transaction.setStatementCurrency(null));
+            statementImport.prepareForReview(classifiedTransactions, importAccount, hashesInFile, false);
 
             return ResponseEntity.ok(Map.of(
                     "status", "review",
@@ -211,112 +160,6 @@ public class TransactionController {
                     + (file.getSize() / 1024) + " KB, compte " + (accountId != null ? accountId : "per defecte") + ")";
             return ResponseEntity.status(status).body(Map.of("error",
                     Messages.get("upload.processing-failed", "reason", ClientErrors.messageFor(exception, context))));
-        }
-    }
-
-    /**
-     * Identitat d'un moviment importat: la seva línia d'extracte i el compte.
-     *
-     * El hash sol no basta des que hi ha diversos comptes. Un traspàs produeix
-     * el mateix import el mateix dia a dos extractes diferents, i mirant només
-     * el hash el segon es prenia per un duplicat i es descartava en silenci
-     * —just el moviment que l'usuari vol veure a l'altre compte—.
-     */
-    private static String identityOf(Transaction transaction) {
-        Long accountId = transaction.getAccount() != null ? transaction.getAccount().getId() : null;
-        return transaction.getVerificationHash() + "@" + accountId;
-    }
-
-    /**
-     * Lliga un moviment amb la seva categoria, empresa i compte, i li aplica
-     * el saldo.
-     *
-     * Ho comparteixen la confirmació d'una importació i l'alta manual. És el
-     * codi que mou diners, i tenir-ne dues còpies voldria dir que un arranjament
-     * al saldo o a la regla de les fulles s'aplicaria només a una de les dues
-     * portes d'entrada.
-     *
-     * Qui la cridi ha de ser @Transactional i deixar passar les excepcions:
-     * si peta a la meitat, el saldo ja s'ha mogut i cal el rollback.
-     */
-    private void linkAndApplyToBalance(Transaction transaction, Account defaultAccount) {
-        // Category (Sempre n'ha d'haver una de les oficials)
-        String categoryName = transaction.getCategoryName();
-        if (categoryName == null || categoryName.isEmpty()) categoryName = Category.UNCATEGORIZED;
-
-        final String finalCategoryName = categoryName;
-        Category category = categoryRepository.findByName(finalCategoryName)
-                .orElseGet(this::uncategorized);
-
-        // Les transaccions només s'assignen a fulles: un grup existeix
-        // per agregar els seus fills, no per rebre moviments. Si la
-        // categoria triada és un grup, el moviment aniria a parar a un
-        // node que després tornaria a sumar-lo pels fills i es
-        // comptaria dues vegades.
-        if (categoryHierarchyService.isGroup(category.getId())) {
-            throw new ConfirmUploadException(Messages.get("common.category-is-group", "name", category.getName()),
-                    null, HttpStatus.BAD_REQUEST);
-        }
-        transaction.setCategory(category);
-
-        // Company (Si no existeix la creem)
-        String companyName = transaction.getCompanyName();
-        if (companyName == null || companyName.isEmpty()) companyName = "Desconegut";
-
-        InputLimits.requireFits("transactions.company-too-long", companyName, InputLimits.LONG_NAME);
-        final String finalCompName = companyName;
-        Company company = companyRepository.findByName(finalCompName)
-                .orElseGet(() -> companyRepository.save(new Company(finalCompName)));
-        transaction.setCompany(company);
-
-        // Assegurar que el tipus es manté (INCOME/EXPENSE)
-        if (transaction.getType() == null) {
-            transaction.setType("EXPENSE");
-        }
-
-        // Asignar cuenta si no tiene
-        if (transaction.getAccount() == null && defaultAccount != null) {
-            transaction.setAccount(defaultAccount);
-        }
-
-        // Actualizar el saldo de la cuenta
-        if (transaction.getAccount() != null) {
-            if ("EXPENSE".equals(transaction.getType())) {
-                accountService.updateAccountBalance(transaction.getAccount().getId(), transaction.getAmount(), "SUBTRACT");
-            } else if ("INCOME".equals(transaction.getType())) {
-                accountService.updateAccountBalance(transaction.getAccount().getId(), transaction.getAmount(), "ADD");
-            }
-        }
-
-        // Un traspàs mou també el saldo de l'altre compte: el que surt d'aquí
-        // hi entra. És el que fa que Trade Republic pugi sense importar-ne
-        // l'extracte.
-        internalTransfers.applyToCounterpart(transaction);
-    }
-
-    /** Es torna a crear si no hi és: abans se li podia canviar el nom, i importar fallava. */
-    private Category uncategorized() {
-        return categoryRepository.findByName(Category.UNCATEGORIZED)
-                .orElseGet(() -> categoryRepository.save(new Category(Category.UNCATEGORIZED)));
-    }
-
-    /**
-     * Desfà el que un moviment va fer al saldo del seu compte.
-     *
-     * A l'inrevés que en desar-lo: una despesa va restar, així que ara suma.
-     * Ho comparteixen esborrar i editar —editar és desfer i tornar a aplicar—,
-     * i el compte que es toca és el que tenia abans, no el nou.
-     */
-    private void revertFromBalance(Transaction transaction) {
-        internalTransfers.revertFromCounterpart(transaction);
-        if (transaction.getAccount() == null || transaction.getAmount() == null) return;
-
-        if ("EXPENSE".equals(transaction.getType())) {
-            accountService.updateAccountBalance(
-                    transaction.getAccount().getId(), transaction.getAmount(), "ADD");
-        } else if ("INCOME".equals(transaction.getType())) {
-            accountService.updateAccountBalance(
-                    transaction.getAccount().getId(), transaction.getAmount(), "SUBTRACT");
         }
     }
 
@@ -359,8 +202,8 @@ public class TransactionController {
         // dues fonts diguessin coses diferents amb el mateix nom.
         transaction.setBalance(null);
 
-        Account defaultAccount = defaultAccount();
-        Account own = ownAccountOf(transaction, defaultAccount);
+        Account defaultAccount = ledger.defaultAccount();
+        Account own = ledger.ownAccountOf(transaction, defaultAccount);
         transaction.setAccount(own);
 
         // Abans de tocar cap saldo: si el deute no existeix, les parts no
@@ -373,17 +216,17 @@ public class TransactionController {
             if (transaction.getDebt() == null) transaction.setDebtReceipt(null);
             internalTransfers.link(transaction, own,
                     internalTransfers.resolve(transaction.getCounterpartAccount(), own));
-            parts = splitBeforeSaving(transaction);
+            parts = ledger.splitBeforeSaving(transaction);
         } catch (IllegalArgumentException exception) {
             return ResponseEntity.badRequest().body(Map.of(
                     "status", "error",
                     "message", Messages.forUser(exception)));
         }
 
-        linkAndApplyToBalance(transaction, defaultAccount);
+        ledger.linkAndApplyToBalance(transaction, defaultAccount);
         Transaction saved = transactionRepository.save(transaction);
         if (!parts.isEmpty()) transactionPartService.store(saved, parts);
-        Transaction joined = absorbOtherLeg(saved);
+        Transaction joined = ledger.absorbOtherLeg(saved);
         eventPublisher.publishEvent(new TransactionsChanged());
 
         return ResponseEntity.ok(Map.of(
@@ -489,7 +332,7 @@ public class TransactionController {
         boolean wasTransfer = existing.isTransfer();
         Long counterpartBefore = existing.getCounterpartAccountId();
 
-        revertFromBalance(existing);
+        ledger.revertFromBalance(existing);
 
         existing.setDebt(debt);
         // El rebut va amb el deute: qui envia el deute diu també quin rebut
@@ -528,7 +371,7 @@ public class TransactionController {
 
         // Torna a lligar categoria i empresa —poden haver canviat de nom— i
         // aplica el saldo nou al compte que toqui ara, i al de l'altre costat.
-        linkAndApplyToBalance(existing, existing.getAccount());
+        ledger.linkAndApplyToBalance(existing, existing.getAccount());
         transactionRepository.save(existing);
 
         eventPublisher.publishEvent(new TransactionsChanged());
@@ -538,33 +381,11 @@ public class TransactionController {
         // hagi arribat després és un altre.
         Transaction joined = Objects.equals(counterpartBefore, existing.getCounterpartAccountId())
                 ? null
-                : absorbOtherLeg(existing);
+                : ledger.absorbOtherLeg(existing);
 
         return ResponseEntity.ok(Map.of(
                 "status", "success",
                 "message", Messages.get("transactions.updated") + joinedNote(joined)));
-    }
-
-    /**
-     * Si el traspàs té l'altra pota desada com un moviment normal, la treu.
-     *
-     * És el mateix diner: el traspàs ja mou el saldo de l'altre compte, i
-     * l'altra pota el mouria un segon cop i sortiria a l'anàlisi com un
-     * ingrés o una despesa que no han existit. Es desfà el seu saldo i
-     * s'esborra; tornar a importar aquell extracte la reconeixerà com l'altra
-     * pota i no la tornarà a desar.
-     *
-     * @return el moviment tret, o null si no n'hi havia cap
-     */
-    private Transaction absorbOtherLeg(Transaction transfer) {
-        if (!transfer.isTransfer()) return null;
-        return internalTransfers.findUnmarkedOtherLeg(transfer)
-                .map(otherLeg -> {
-                    revertFromBalance(otherLeg);
-                    transactionRepository.delete(otherLeg);
-                    return otherLeg;
-                })
-                .orElse(null);
     }
 
     private static String joinedNote(Transaction joined) {
@@ -683,7 +504,7 @@ public class TransactionController {
                     "message", Messages.forUser(exception)));
         }
 
-        revertFromBalance(incoming);
+        ledger.revertFromBalance(incoming);
         transactionRepository.delete(incoming);
 
         internalTransfers.link(outgoing, outgoing.getAccount(), incoming.getAccount());
@@ -716,7 +537,7 @@ public class TransactionController {
                 .orElseThrow(() -> new NotFoundException("not-found.transaction", id));
         if (undoDebts) undoDebtsOf(id);
 
-        revertFromBalance(transaction);
+        ledger.revertFromBalance(transaction);
         // Les parts primer: si ja s'han carregat, Hibernate les desaria apuntant
         // a un moviment que ja no hi és, i la cascada és de la base de dades.
         transactionPartService.deleteOf(id);
@@ -735,115 +556,29 @@ public class TransactionController {
     @Transactional
     public ResponseEntity<?> confirmUpload(@RequestBody List<Transaction> confirmedTransactions) {
         try {
-            // Obtener la cuenta principal por defecto
-            Account defaultAccount = defaultAccount();
-
-            // El hash es torna a calcular aquí, no arriba del client.
-            //
-            // Porta @JsonIgnore a propòsit —no ha de sortir mai cap al
-            // navegador—, i per tant tampoc pot tornar-ne. Mentre es llegia del
-            // cos de la petició era sempre null: la comprovació de duplicats no
-            // descartava mai res, els moviments es desaven amb el hash a null i
-            // la columna única no ho impedia perquè PostgreSQL admet tants
-            // nulls com vulguis. Confirmar dues vegades el mateix lot —un doble
-            // clic, un reintent després d'un error— el desava repetit.
-            // El compte s'assigna abans de comparar, perquè forma part de la
-            // identitat del moviment.
-            for (Transaction transaction : confirmedTransactions) {
-                transaction.setAccount(ownAccountOf(transaction, defaultAccount));
-                transaction.setVerificationHash(transactionHasher.hash(transaction));
-                // La revisió vincula a un deute el Bizum que torna una despesa
-                // compartida d'abans. deute_id es llegeix igual per les tres
-                // portes d'entrada: sense resoldre'l, un -1 arribaria a la base
-                // de dades com a clau forana.
-                transaction.setDebt(debtService.resolveForLink(transaction.getDebt()));
-                if (transaction.getDebt() == null) transaction.setDebtReceipt(null);
-            }
-
-            Set<String> incomingHashes = confirmedTransactions.stream()
-                    .map(Transaction::getVerificationHash)
-                    .filter(Objects::nonNull)
-                    .collect(Collectors.toSet());
-
-            Set<String> alreadyStored = incomingHashes.isEmpty()
-                    ? Set.of()
-                    : transactionRepository.findByVerificationHashIn(incomingHashes).stream()
-                            .map(TransactionController::identityOf)
-                            .collect(Collectors.toSet());
-
-            // Un lot pot portar dues vegades la mateixa fila, amb el saldo i
-            // tot, si algú ha enganxat dos extractes; sense el segon filtre passarien totes dues i la columna
-            // única rebentaria la transacció sencera.
-            Set<String> seen = new HashSet<>();
-            List<Transaction> toPersist = confirmedTransactions.stream()
-                    .filter(transaction -> !alreadyStored.contains(identityOf(transaction)))
-                    .filter(transaction -> seen.add(identityOf(transaction)))
-                    .collect(Collectors.toList());
-
-            int skipped = confirmedTransactions.size() - toPersist.size();
-
-            if (toPersist.isEmpty()) {
+            StatementImportService.Result result = statementImport.confirm(confirmedTransactions);
+            if (result.saved() == 0) {
                 return ResponseEntity.ok(Map.of(
                         "status", "info",
                         "message", Messages.get("upload.all-existed"),
                         "saved", 0,
-                        "skipped", skipped
+                        "skipped", result.skipped()
                 ));
             }
 
-            // Les despeses compartides (el sopar i els Bizums que el tornen)
-            // creen el seu deute i posen les parts al pagament abans de validar
-            // les parts de totes les files: també es comproven com les altres.
-            sharedExpenseService.applyToImport(toPersist);
-
-            // Les parts de totes les files es comproven abans de moure cap
-            // saldo: si una no quadra, no s'ha d'importar res, i el missatge ha
-            // de dir quina és.
-            Map<Transaction, List<TransactionPart>> partsByTransaction = new IdentityHashMap<>();
-            for (Transaction transaction : toPersist) {
-                List<TransactionPart> parts;
-                try {
-                    internalTransfers.link(transaction, transaction.getAccount(),
-                            internalTransfers.resolve(transaction.getCounterpartAccount(), transaction.getAccount()));
-                    parts = splitBeforeSaving(transaction);
-                } catch (IllegalArgumentException exception) {
-                    throw new InvalidInputException(Message.of("upload.row-failed",
-                            "row", describe(transaction), "reason", Messages.reasonOf(exception)), exception);
-                }
-                if (!parts.isEmpty()) partsByTransaction.put(transaction, parts);
-            }
-
-            for (Transaction transaction : toPersist) {
-                linkAndApplyToBalance(transaction, defaultAccount);
-            }
-
-            transactionRepository.saveAll(toPersist);
-            eventPublisher.publishEvent(new TransactionsChanged());
-            partsByTransaction.forEach(transactionPartService::store);
-
-            // Una regla pot marcar com a traspàs una línia l'altra pota de la
-            // qual ja s'havia importat de l'altre extracte, com un moviment
-            // normal: es treu, perquè el traspàs ja mou aquell saldo.
-            long joined = toPersist.stream()
-                    .filter(Transaction::isTransfer)
-                    .map(this::absorbOtherLeg)
-                    .filter(Objects::nonNull)
-                    .count();
-
-            String message = (skipped > 0
-                    ? Messages.get("upload.saved-skipped", "count", toPersist.size(), "skipped", skipped)
-                    : Messages.get("upload.saved", "count", toPersist.size()))
-                    + (joined > 0 ? " " + Messages.get("upload.joined", "count", joined) : "");
+            String message = (result.skipped() > 0
+                    ? Messages.get("upload.saved-skipped", "count", result.saved(), "skipped", result.skipped())
+                    : Messages.get("upload.saved", "count", result.saved()))
+                    + (result.joined() > 0 ? " " + Messages.get("upload.joined", "count", result.joined()) : "");
 
             return ResponseEntity.ok(Map.of(
                     "status", "success",
                     "message", message,
-                    "saved", toPersist.size(),
-                    "skipped", skipped
+                    "saved", result.saved(),
+                    "skipped", result.skipped()
             ));
-        } catch (ConfirmUploadException exception) {
-            // Ja porta un missatge pensat per a l'usuari (una categoria que és
-            // un grup): es rellança tal qual.
+        } catch (GroupCategoryException exception) {
+            // Ja porta un missatge pensat per a l'usuari: es rellança tal qual.
             throw exception;
         } catch (Exception exception) {
             // Es rellança perquè la transacció faci rollback: capturar-la i
@@ -854,29 +589,6 @@ public class TransactionController {
                     exception,
                     ClientErrors.isForTheUser(exception) ? HttpStatus.BAD_REQUEST : HttpStatus.INTERNAL_SERVER_ERROR);
         }
-    }
-
-    /**
-     * Les parts que porta un moviment que encara no s'ha desat, validades.
-     *
-     * Un moviment dividit agafa com a categoria la de la primera part: la
-     * seva ja no compta, però si es treu la divisió és la que tornarà a valer,
-     * i la que hagués proposat la IA podria ser un grup i fer fallar el desat.
-     */
-    private List<TransactionPart> splitBeforeSaving(Transaction transaction) {
-        List<TransactionPart> parts = transactionPartService.validate(transaction, transaction.getParts());
-        if (!parts.isEmpty()) {
-            transaction.setCategoryName(parts.get(0).getCategory().getName());
-            transaction.setDebt(null);
-            transaction.setDebtReceipt(null);
-        }
-        return parts;
-    }
-
-    /** «Moviment del 2026-10-01, Trade Republic, 500,00 €»: per dir quina fila falla. */
-    private static Message describe(Transaction transaction) {
-        return Message.of("upload.row", "date", transaction.getDate(), "company", transaction.getEmpresa(),
-                "amount", transaction.getAmount() != null ? transaction.getAmount() : "?");
     }
 
     /** Un error en importar, amb el codi que toca: 400 si és de les dades, 500 si és nostre. */

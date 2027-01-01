@@ -1,5 +1,6 @@
 package com.budgetai.backend.model;
 
+import com.budgetai.backend.controller.BankConnectionController;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -7,7 +8,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -589,6 +592,30 @@ class JsonContractTest {
         JsonNode json = mapper.readTree(mapper.writeValueAsString(payment));
         assertThat(json.has("despesa_compartida")).isFalse();
         assertThat(json.has("cobrament_de")).isFalse();
+    }
+
+    @Test
+    @DisplayName("Bancs connectats: els noms que llegeixen Importar i el tauler")
+    void bankConnectionKeys() {
+        var account = new BankConnectionController.BankAccountView(1L, "Compte", "1234", "EUR", 2L,
+                LocalDate.of(2026, 12, 1), Instant.EPOCH, "LIMIT", 3);
+        var connection = new BankConnectionController.ConnectionView(4L, "Banc Inventat", "ES", Instant.EPOCH, true,
+                List.of(account));
+
+        JsonNode overview = mapper.valueToTree(new BankConnectionController.Overview(true, List.of(connection)));
+
+        assertThat(overview.propertyNames()).containsExactlyInAnyOrder("configurat", "connexions");
+        assertThat(overview.get("connexions").get(0).propertyNames())
+                .containsExactlyInAnyOrder("id", "banc", "pais", "valid_fins", "caducada", "comptes");
+        assertThat(overview.get("connexions").get(0).get("comptes").get(0).propertyNames())
+                .containsExactlyInAnyOrder("id", "nom", "iban_final", "moneda", "account_id", "des_de", "actualitzat",
+                        "error", "per_revisar");
+        assertThat(mapper.<JsonNode>valueToTree(new BankConnectionController.BankView("Banc", true)).propertyNames())
+                .containsExactlyInAnyOrder("nom", "proves");
+        assertThat(mapper.<JsonNode>valueToTree(new BankConnectionController.AuthorizationView("https://", true)).propertyNames())
+                .containsExactlyInAnyOrder("url", "web_del_banc");
+        assertThat(mapper.<JsonNode>valueToTree(new BankConnectionController.ReviewView(2L, List.of(), 9)).propertyNames())
+                .containsExactlyInAnyOrder("account_id", "data", "fins_a");
     }
 
     @Test

@@ -18,6 +18,7 @@ Dependencias que conviene conocer: `spring-boot-starter-security` y
 controller/   rutas HTTP
 service/      lógica de negocio
 i18n/         Messages: los mensajes para el usuario en cuatro idiomas
+bank/         bancos conectados (Enable Banking): clave, cliente, lectura y sincronización
 repository/   Spring Data JPA
 model/        entidades
 security/     JwtService, filtro, cookies, credenciales, límite de intentos
@@ -29,8 +30,8 @@ migrations/   cambios de esquema para instalaciones existentes
 ## Comandos
 
 ```bash
-./gradlew test              # 355 unitarios, rápidos, sin Docker
-./gradlew integrationTest   # 271, requieren Docker
+./gradlew test              # 364 unitarios, rápidos, sin Docker
+./gradlew integrationTest   # 292, requieren Docker
 ./gradlew check             # ambos
 ./gradlew assemble          # empaquetar sin verificar
 ```

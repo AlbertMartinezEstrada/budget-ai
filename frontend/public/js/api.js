@@ -422,6 +422,51 @@ export async function confirmTransactions(data) {
     return handleResponse(response);
 }
 
+// ============ BANCS CONNECTATS ============
+export async function getBankConnections() {
+    return handleResponse(await apiFetch('/bank-connections'));
+}
+
+export async function getBanks(country) {
+    return handleResponse(await apiFetch(`/bank-connections/banks?country=${encodeURIComponent(country)}`));
+}
+
+/** @return {{url: string, web_del_banc: boolean}} on s'ha d'anar a autoritzar-ho, i si allà només s'escriu a la web del banc */
+export async function startBankConnection(banc, pais) {
+    return handleResponse(await sendJson('/bank-connections', 'POST', { banc, pais }));
+}
+
+export async function finishBankConnection({ code, state }) {
+    return handleResponse(await sendJson('/bank-connections/finish', 'POST', { code, state }));
+}
+
+export async function assignBankAccount(id, data) {
+    return handleResponse(await sendJson(`/bank-connections/accounts/${id}`, 'PUT', data));
+}
+
+export async function syncBankAccount(id) {
+    return handleResponse(await apiFetch(`/bank-connections/accounts/${id}/sync`, { method: 'POST' }));
+}
+
+export async function getBankReview(id) {
+    return handleResponse(await apiFetch(`/bank-connections/accounts/${id}/review`));
+}
+
+/** El que no s'hagi desat fins a la línia fins_a no es tornarà a proposar. */
+export async function closeBankReview(id, finsA) {
+    const response = await sendJson(`/bank-connections/accounts/${id}/reviewed`, 'POST', { fins_a: finsA });
+    if (!response.ok) throw new Error(await extractErrorMessage(response));
+}
+
+export async function deleteBankConnection(id) {
+    const response = await apiFetch(`/bank-connections/${id}`, { method: 'DELETE' });
+    if (!response.ok) throw new Error(await extractErrorMessage(response));
+}
+
+function sendJson(path, method, data) {
+    return apiFetch(path, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+}
+
 // ============ ACCOUNTS ============
 export async function getAccounts() {
     const response = await apiFetch(`/accounts`);

@@ -107,6 +107,14 @@ mateix dia no. Dels ja desats: els tres casos que fan parell, i els que no han d
 fer soroll (dues línies del mateix fitxer, un altre compte, un altre dia, dues
 empreses desconegudes).
 
+### `BankStatementReaderTest` i `EnableBankingKeyTest`
+
+Què es treu de cada línea d'un banc connectat: el sentit surt de l'indicador i no
+del signe (Trade Republic envia un càrrec en negatiu), els pendents no compten, i
+una línia sense concepte ho diu. De la clau: que el token el pugui comprovar qui
+té la pública, i que un fitxer que no és una clau doni un missatge sense repetir-ne
+el contingut.
+
 ### `InternalTransferServiceTest`
 
 Els traspassos entre comptes propis. Que entre comptes del dia a dia no
@@ -418,6 +426,12 @@ No comprova que el codi sigui correcte; comprova que no tornin errors coneguts.
 Analitza el codi amb els comentaris eliminats, perquè uns quants comentaris
 expliquen precisament aquests errors i en citen els noms.
 
+### `frontend/test/bankReturn.test.js`
+
+L'adreça que s'enganxa després d'autoritzar el banc: que se'n tregui el codi, que
+una cancel·lació digui el motiu i que una adreça qualsevol no valgui. I què avisa el
+tauler.
+
 ### `frontend/test/categoryOptions.test.js`
 
 Els desplegables de categoria: que surtin per seccions en l'ordre del
@@ -623,6 +637,12 @@ nova.
 - `TransferIntegrationTest`: que una transferència mogui els diners, que
   esborrar-la els retorni, que cinc cicles seguits no deixin residus decimals i
   que un error a mig camí no mogui ni un cèntim.
+- `BankConnectionsIntegrationTest`: connectar un banc amb un Enable Banking de
+  mentida (`support/FakeEnableBanking`) i portar-ne els moviments. Que el que és
+  clar mogui el saldo una sola vegada, que el dubtós esperi (repetits, traspassos,
+  sense concepte, altra moneda), que l'esborrat no torni, que renovar el permís
+  conservi el compte, que no es passi de les consultes que admet el banc i que un
+  error del banc no ensenyi el que ha respost.
 - `ConfirmUploadIntegrationTest`: que confirmar desi els moviments i ajusti el
   saldo, i que confirmar dues vegades el mateix lot no dupliqui res.
 - `ApiSecurityIntegrationTest`: l'API sencera per HTTP amb la cadena de

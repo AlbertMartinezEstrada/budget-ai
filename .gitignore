@@ -44,6 +44,11 @@ npm-debug.log*
 .env.*
 *.env
 !.env.example
+# Claus privades: la d'Enable Banking (BANCOS.md) obre els moviments dels bancs.
+*.pem
+*.key
+secrets/*
+!secrets/LEEME.md
 # Els permisos locals de Claude Code (els de l'equip van a .claude/settings.json).
 .claude/settings.local.json
 

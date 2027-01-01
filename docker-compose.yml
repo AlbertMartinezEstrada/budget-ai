@@ -42,6 +42,10 @@ services:
       # Preguntar a l'assistent des d'una altra web (LIFERAY.md).
       - ASSISTANT_TOKEN=${ASSISTANT_TOKEN:-}
       - ASSISTANT_ALLOWED_ORIGINS=${ASSISTANT_ALLOWED_ORIGINS:-}
+      # La connexió amb els bancs (BANCOS.md).
+      - ENABLE_BANKING_KEY_DIRECTORY=/app/secrets
+      - ENABLE_BANKING_APP_ID=${ENABLE_BANKING_APP_ID:-}
+      - ENABLE_BANKING_REDIRECT_URL=${ENABLE_BANKING_REDIRECT_URL:-https://localhost:3000/}
       - SEARCH_MIN_SIMILARITY=${SEARCH_MIN_SIMILARITY:-0.6}
       - AUTH_USERNAME=${AUTH_USERNAME}
       - AUTH_PASSWORD=${AUTH_PASSWORD}
@@ -61,6 +65,9 @@ services:
       # cal afegir-hi l'adreça del PC: veure ACCESO_DESDE_EL_MOVIL.md. Sense
       # passar-la aquí, posar-la al .env no feia res.
       - CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
+    volumes:
+      # La clau privada d'Enable Banking, només de lectura. No es puja mai al repositori.
+      - ./secrets:/app/secrets:ro
     depends_on:
       - db
 

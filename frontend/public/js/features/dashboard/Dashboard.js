@@ -1,5 +1,6 @@
-import { getTransactions, getOverallSummary, formatCurrency, escapeHtml } from '../../api.js';
-import { t, formatDate, formatPercent } from '../../i18n.js';
+import { getTransactions, getOverallSummary, getBankConnections, formatCurrency, escapeHtml } from '../../api.js';
+import { t, formatDate, formatList, formatPercent } from '../../i18n.js';
+import { bankWarnings } from '../../bankReturn.js';
 
 /**
  * El tauler: el resum de tot el que hi ha i els últims moviments.
@@ -12,6 +13,7 @@ import { t, formatDate, formatPercent } from '../../i18n.js';
 
 export async function initDashboard(container) {
     container.innerHTML = `
+        <div id="bank-notice" class="card mb-4 hidden"></div>
         <div class="dashboard-grid">
             <div class="card stat-card">
                 <span class="stat-icon stat-icon-income material-symbols-outlined" aria-hidden="true">arrow_downward</span>
@@ -78,10 +80,37 @@ export async function initDashboard(container) {
         updateStats(summary);
         renderRecentTransactions(transactions);
         renderTopCategories(summary.top_categories || []);
+        await renderBankNotice(container.querySelector('#bank-notice'));
     } catch (error) {
         console.error('Error loading dashboard:', error);
         container.innerHTML += `<div class="alert alert-error mt-4">${escapeHtml(t('dashboard.load-failed', { message: error.message }))}</div>`;
     }
+}
+
+/**
+ * El que ha arribat dels bancs i espera una decisió, i els permisos caducats:
+ * sense dir-ho aquí, els moviments deixarien d'arribar sense que es notés.
+ */
+async function renderBankNotice(notice) {
+    let warnings;
+    try {
+        warnings = bankWarnings((await getBankConnections()).connexions);
+    } catch (error) {
+        // El tauler ja s'ha pintat: això només és un avís.
+        console.warn('Bancs connectats:', error.message);
+        return;
+    }
+    const lines = [
+        ...(warnings.pending > 0 ? [t('banks.pending', { count: warnings.pending })] : []),
+        ...(warnings.expired.length > 0 ? [t('banks.expired-banks', { banks: formatList(warnings.expired) })] : [])
+    ];
+    if (lines.length === 0) return;
+    notice.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <p class="text-sm">${escapeHtml(lines.join(' '))}</p>
+            <a class="btn btn-sm btn-primary" href="#upload" data-view="upload">${t('banks.see')}</a>
+        </div>`;
+    notice.classList.remove('hidden');
 }
 
 /**
