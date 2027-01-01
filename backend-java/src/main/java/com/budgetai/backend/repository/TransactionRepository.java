@@ -77,6 +77,18 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long>,
             + " ORDER BY transaction.date DESC, transaction.id DESC")
     List<Transaction> findUncategorized(@Param("uncategorized") String uncategorized, Pageable page);
 
+    /**
+     * Els moviments amb una categoria decidida per l'usuari, l'última decisió primer.
+     * Ni els traspassos ni els dividits, com a findUncategorized.
+     */
+    @Query("SELECT transaction FROM Transaction transaction JOIN FETCH transaction.category category"
+            + " LEFT JOIN FETCH transaction.company"
+            + " WHERE transaction.categoryDecidedAt IS NOT NULL AND category.name <> :uncategorized"
+            + " AND transaction.counterpartAccount IS NULL"
+            + " AND NOT EXISTS (SELECT part.id FROM TransactionPart part WHERE part.transaction = transaction)"
+            + " ORDER BY transaction.categoryDecidedAt DESC, transaction.date DESC, transaction.id DESC")
+    List<Transaction> findDecidedCategories(@Param("uncategorized") String uncategorized);
+
     /** El mateix criteri que findUncategorized, per a un de sol. */
     @Query("SELECT transaction FROM Transaction transaction LEFT JOIN transaction.category category"
             + " WHERE transaction.id = :id AND (category IS NULL OR category.name = :uncategorized)"

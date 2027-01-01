@@ -14,6 +14,9 @@ import { t, formatDate, formatList } from '../../i18n.js';
 import { submitOnce } from '../../submitOnce.js';
 import { setUpBankConnections } from './BankConnections.js';
 
+/** On va el que ningú ha classificat (Category.UNCATEGORIZED). */
+const UNCATEGORIZED = 'Altres';
+
 /**
  * Ingrés o despesa.
  *
@@ -96,6 +99,10 @@ export async function initUpload(container) {
                     <button id="select-none" class="btn btn-outline btn-sm" type="button">${t('upload.select-none')}</button>
                 </div>
             </div>
+            <label id="review-doubts-option" class="flex items-center gap-2 px-3 pb-2 text-sm hidden">
+                <input type="checkbox" id="review-doubts">
+                <span id="review-doubts-label"></span>
+            </label>
             <p id="review-bank-hint" class="px-3 pb-2 text-sm text-muted hidden">${t('banks.review-hint')}</p>
             <p id="review-summary" class="px-3 pb-2 text-sm text-gray-500"></p>
 
@@ -132,6 +139,8 @@ export async function initUpload(container) {
     let currentReviewData = [];
     // Si es revisen línies d'un banc connectat: de quin compte del banc i fins a quina.
     let bankReview = null;
+    // Les files que cal mirar; la resta està clara i d'entrada no s'ensenya.
+    let rowsToLook = new Set();
     let categoriesList = [];
     let debts = [];
 
@@ -506,6 +515,14 @@ export async function initUpload(container) {
         }
     });
 
+    /**
+     * Si cal que algú miri la fila: la IA dubta, no té categoria o surt desmarcada
+     * per un motiu. L'altra pota d'un traspàs ja desat s'explica sola.
+     */
+    const needsLook = (transaction) => !transaction.traspas_registrat && Boolean(transaction.categoria_dubtosa
+        || transaction.possible_repetit || transaction.moneda_extracte
+        || !leafNames.has(transaction.categoria) || transaction.categoria === UNCATEGORIZED);
+
     /** @param bank el compte del banc i l'última línia, si no ve d'un fitxer */
     function openReview(data, bank = null) {
         bankReview = bank;
@@ -514,6 +531,13 @@ export async function initUpload(container) {
             inclos: !transaction.traspas_registrat && !transaction.possible_repetit
                 && !transaction.moneda_extracte
         }));
+        // Es decideix en obrir: una fila que es corregeix no ha de desaparèixer mentre s'hi treballa.
+        rowsToLook = new Set(currentReviewData.filter(needsLook));
+        const clear = currentReviewData.length - rowsToLook.size;
+        document.getElementById('review-doubts-option').classList.toggle('hidden', clear === 0);
+        document.getElementById('review-doubts').checked = clear > 0;
+        document.getElementById('review-doubts-label').textContent = t('upload.only-doubts',
+            { count: clear, doubts: rowsToLook.size });
         // Les línies d'un banc ja tenen el seu compte.
         document.getElementById('upload-account').disabled = bank !== null;
         document.getElementById('review-bank-hint').classList.toggle('hidden', bank === null);
@@ -578,8 +602,10 @@ export async function initUpload(container) {
      */
     function visibleRows() {
         const query = document.getElementById('review-search').value.trim().toLowerCase();
+        const onlyDoubts = document.getElementById('review-doubts').checked;
         const rows = currentReviewData.map((transaction, index) => ({ transaction, index }));
-        if (!query) return rows;
+        // Qui busca un moviment concret el vol trobar encara que estigui clar.
+        if (!query) return onlyDoubts ? rows.filter(({ transaction }) => rowsToLook.has(transaction)) : rows;
 
         return rows.filter(({ transaction }) => [
             transaction.empresa, transaction.concepte_original, transaction.categoria, transaction.cost,
@@ -696,7 +722,10 @@ export async function initUpload(container) {
             `;
         }).join('');
 
-        document.getElementById('review-empty').classList.toggle('hidden', rows.length > 0);
+        const empty = document.getElementById('review-empty');
+        empty.classList.toggle('hidden', rows.length > 0);
+        empty.textContent = t(rowsToLook.size === 0 && !document.getElementById('review-search').value.trim()
+            ? 'upload.all-clear' : 'upload.no-match');
         updateSummary();
     }
 
@@ -805,7 +834,7 @@ export async function initUpload(container) {
             ...(earned > 0 ? [t('upload.summary-earned', { amount: formatCurrency(earned) })] : []),
             ...(repeated > 0 ? [t('upload.summary-repeated', { count: repeated })] : []),
             ...(doubtful > 0 ? [t('upload.summary-doubtful', { count: doubtful })] : []),
-            ...(hidden > 0 ? [t('upload.summary-hidden', { count: hidden })] : [])
+            ...(hidden > 0 && document.getElementById('review-search').value.trim() ? [t('upload.summary-hidden', { count: hidden })] : [])
         ].join(' · ');
 
         // D'un banc es pot no voler res: queda revisat i no torna a sortir.
@@ -893,6 +922,7 @@ export async function initUpload(container) {
     });
 
     document.getElementById('review-search').addEventListener('input', renderReviewTable);
+    document.getElementById('review-doubts').addEventListener('change', renderReviewTable);
 
     // Marquen i desmarquen el lot sencer, també el que la cerca amaga: així
     // "desmarcar-ho tot" sempre deixa zero, es miri el que es miri.

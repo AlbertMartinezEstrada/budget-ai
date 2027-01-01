@@ -114,6 +114,9 @@ CREATE TABLE IF NOT EXISTS transactions (
     compte_contrapart_id BIGINT REFERENCES accounts(id) ON DELETE SET NULL,
     hash_verificacio VARCHAR(64), -- Per evitar duplicats
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    -- Quan va decidir l'usuari la categoria. NULL = la va posar la IA i ningú no l'ha
+    -- mirada. La importació recorda el que s'ha decidit per a cada comerç.
+    categoria_decidida TIMESTAMP,
 
     -- Columnes per compatibilitat amb el front actual
     categoria VARCHAR(100),

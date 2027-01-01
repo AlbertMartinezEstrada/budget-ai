@@ -35,6 +35,7 @@ public class StatementImportService {
     private final ImportRuleService importRuleService;
     private final InternalTransferService internalTransfers;
     private final RepeatedTransactionService repeatedTransactions;
+    private final CategoryMemory categoryMemory;
     private final ApplicationEventPublisher eventPublisher;
 
     public StatementImportService(TransactionLedger ledger, TransactionHasher transactionHasher,
@@ -43,7 +44,7 @@ public class StatementImportService {
                                   SharedExpenseService sharedExpenseService, ImportRuleService importRuleService,
                                   InternalTransferService internalTransfers,
                                   RepeatedTransactionService repeatedTransactions,
-                                  ApplicationEventPublisher eventPublisher) {
+                                  CategoryMemory categoryMemory, ApplicationEventPublisher eventPublisher) {
         this.ledger = ledger;
         this.transactionHasher = transactionHasher;
         this.transactionRepository = transactionRepository;
@@ -53,6 +54,7 @@ public class StatementImportService {
         this.importRuleService = importRuleService;
         this.internalTransfers = internalTransfers;
         this.repeatedTransactions = repeatedTransactions;
+        this.categoryMemory = categoryMemory;
         this.eventPublisher = eventPublisher;
     }
 
@@ -69,6 +71,9 @@ public class StatementImportService {
      */
     public void prepareForReview(List<Transaction> lines, Account importAccount, Collection<String> hashesInStatement,
                                  boolean fromConnection) {
+        // 0. El que l'usuari ja va decidir per a aquell comerç mana sobre la IA.
+        categoryMemory.apply(lines);
+
         // 1. Les regles de l'usuari. Van després de la IA a
         //    posta: una regla és una decisió explícita seva i ha de manar
         //    sobre el que endevini el model.

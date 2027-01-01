@@ -110,7 +110,9 @@ tabla que un extracto, y el Panel lo avisa:
 
 - lo que se parece a un movimiento que ya tienes (mismo importe, ±3 días y otro texto);
 - lo que viene sin concepto o en otra moneda;
-- lo que la IA no sabe clasificar con seguridad.
+- lo que la IA no sabe clasificar con seguridad. Cuando pones o corriges la
+  categoría de un comercio, la app la recuerda y la próxima vez no pregunta, salvo
+  que a ese comercio le pongas unas veces una y otras otra.
 
 Lo que dejes desmarcado al revisar no se vuelve a proponer. Lo que se ha
 guardado se puede editar o borrar en Movimientos, y si lo borras no vuelve.
