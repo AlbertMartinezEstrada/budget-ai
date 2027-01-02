@@ -261,6 +261,15 @@ public class Transaction {
     @JsonIgnore
     private String verificationHash;
 
+    /**
+     * Quan va decidir l'usuari la categoria: en confirmar un extracte, en apuntar
+     * el moviment o en corregir-la. Null si la va posar la IA i ningú no l'ha
+     * tocada. D'aquí surt què va a cada comerç (CategoryMemory).
+     */
+    @Column(name = "categoria_decidida")
+    @JsonIgnore
+    private LocalDateTime categoryDecidedAt;
+
     @Column(name = "created_at", updatable = false)
     @JsonIgnore
     private LocalDateTime createdAt;

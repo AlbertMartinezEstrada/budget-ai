@@ -116,6 +116,7 @@ public class CategoryProposalService {
             if (stillPending.isEmpty()) continue;
             stillPending.get().setCategory(choice.getValue());
             stillPending.get().setCategoryName(choice.getValue().getName());
+            CategoryMemory.decidedByUser(List.of(stillPending.get()));
             transactions.save(stillPending.get());
             applied++;
         }

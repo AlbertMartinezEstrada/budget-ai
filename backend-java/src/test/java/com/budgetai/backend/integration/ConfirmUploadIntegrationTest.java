@@ -7,6 +7,8 @@ import com.budgetai.backend.model.Transaction;
 import com.budgetai.backend.repository.AccountRepository;
 import com.budgetai.backend.repository.CategoryRepository;
 import com.budgetai.backend.repository.TransactionRepository;
+import com.budgetai.backend.service.CategoryMemory;
+import com.budgetai.backend.service.StatementImportService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -30,6 +32,9 @@ class ConfirmUploadIntegrationTest extends AbstractIntegrationTest {
     @Autowired private TransactionRepository transactionRepository;
     @Autowired private AccountRepository accountRepository;
     @Autowired private CategoryRepository categoryRepository;
+
+    @Autowired private StatementImportService statementImport;
+    @Autowired private CategoryMemory categoryMemory;
 
     private Long accountId;
 
@@ -200,5 +205,41 @@ class ConfirmUploadIntegrationTest extends AbstractIntegrationTest {
 
         // Amb double, 1000 - 0.1 - 0.2 donava 999.6999999999999.
         assertThat(balance()).isEqualByComparingTo("999.70");
+    }
+
+    @Test
+    @DisplayName("El que l'usuari posa o corregeix es recorda a l'extracte següent; el que ha desat sola la IA, no")
+    void remembersWhatTheUserDecided() {
+        for (String name : List.of("Esport de prova", "Oci de prova")) {
+            if (categoryRepository.findByName(name).isEmpty()) categoryRepository.save(new Category(name));
+        }
+        Transaction savedByTheAi = movement("GIMNAS INVENTAT 001", "30.00", "EXPENSE");
+        savedByTheAi.setCategoryName("Oci de prova");
+        statementImport.confirm(List.of(savedByTheAi));
+        assertThat(nextLine().getCategoryName()).isEqualTo("Altres");
+
+        Long id = transactionRepository.findAll().getFirst().getId();
+        Transaction onlyTheDate = new Transaction();
+        onlyTheDate.setDate(LocalDate.of(2026, 2, 16));
+        transactionController.updateTransaction(id, onlyTheDate);
+        assertThat(nextLine().getCategoryName()).isEqualTo("Altres");
+
+        Transaction correction = new Transaction();
+        correction.setCategoryName("Esport de prova");
+        transactionController.updateTransaction(id, correction);
+        assertThat(nextLine().getCategoryName()).isEqualTo("Esport de prova");
+
+        Transaction confirmed = movement("LLIBRERIA INVENTADA 7", "12.00", "EXPENSE");
+        confirmed.setCategoryName("Oci de prova");
+        transactionController.confirmUpload(List.of(confirmed));
+        Transaction another = movement("LLIBRERIA INVENTADA 8", "9.00", "EXPENSE");
+        categoryMemory.apply(List.of(another));
+        assertThat(another.getCategoryName()).isEqualTo("Oci de prova");
+    }
+
+    private Transaction nextLine() {
+        Transaction line = movement("GIMNAS INVENTAT 002", "30.00", "EXPENSE");
+        categoryMemory.apply(List.of(line));
+        return line;
     }
 }

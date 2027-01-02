@@ -583,6 +583,34 @@ async function checkPossibleRepeats() {
 }
 
 /**
+ * El forn de l'extracte de març ja té categoria: a l'extracte següent es recorda i,
+ * com que està clar, la revisió no l'ensenya fins que es demana.
+ */
+async function checkRememberedCategory() {
+    currentStep = 'importar · categoria recordada';
+    const statement = {
+        name: 'abril.csv', mimeType: 'text/csv',
+        buffer: Buffer.from('Fecha;Concepto;Importe\n12/04/2026;FORN 0412;-4,10 EUR\n20/04/2026;BOTIGA NOVA;-9,35 EUR\n')
+    };
+    if (await uploadSampleStatement(statement) !== 'revisió') {
+        fail('l\'extracte d\'abril no arriba a la revisió');
+        return;
+    }
+    if (await reviewRowOf(/4[.,]10/) !== undefined) fail('la revisió ensenya d\'entrada un moviment que ja està clar');
+    if (await reviewRowOf(/9[.,]35/) === undefined) fail('la revisió amaga un moviment sense categoria');
+    for (const theme of ['light', 'dark']) {
+        await setTheme(theme);
+        for (const problem of await page.evaluate(lowContrastTexts)) fail(`poc contrast (${theme}): ${problem}`);
+        await page.screenshot({ path: path.join(RESULTS_DIR, `upload-${theme}-dubtos.png`) });
+    }
+    await setTheme('light');
+    await page.uncheck('#review-doubts');
+    const bakery = page.locator(`#review-body tr[data-index="${await reviewRowOf(/4[.,]10/)}"]`);
+    if (!await bakery.locator('select[name="categoria"]').inputValue()) fail('el forn no recorda la categoria que se li va posar');
+    await page.click('#cancel-review');
+}
+
+/**
  * El resum de dalt de Pressupost, el febrer de l'extracte: el total gastat són
  * les quatre despeses i la meva part del sopar (8 €, no 32 €), 246,79 €.
  */
@@ -741,6 +769,7 @@ if (firstImport) {
     currentStep = 'pressupost · resum del mes';
     await checkMonthTotals();
     await checkPossibleRepeats();
+    await checkRememberedCategory();
 }
 await checkDoubleClickSavesOnce();
 await checkNextYearBudget();

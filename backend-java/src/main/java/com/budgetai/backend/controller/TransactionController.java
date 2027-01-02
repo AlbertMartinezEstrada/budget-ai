@@ -1,6 +1,8 @@
 package com.budgetai.backend.controller;
 
 import com.budgetai.backend.i18n.Messages;
+import com.budgetai.backend.service.CategoryMemory;
+import com.budgetai.backend.model.Category;
 import com.budgetai.backend.model.Account;
 import com.budgetai.backend.model.Company;
 import com.budgetai.backend.model.Debt;
@@ -223,6 +225,7 @@ public class TransactionController {
                     "message", Messages.forUser(exception)));
         }
 
+        CategoryMemory.decidedByUser(List.of(transaction));
         ledger.linkAndApplyToBalance(transaction, defaultAccount);
         Transaction saved = transactionRepository.save(transaction);
         if (!parts.isEmpty()) transactionPartService.store(saved, parts);
@@ -330,6 +333,7 @@ public class TransactionController {
                     "message", Messages.forUser(exception)));
         }
         boolean wasTransfer = existing.isTransfer();
+        Category categoryBefore = existing.getCategory();
         Long counterpartBefore = existing.getCounterpartAccountId();
 
         ledger.revertFromBalance(existing);
@@ -372,6 +376,10 @@ public class TransactionController {
         // Torna a lligar categoria i empresa —poden haver canviat de nom— i
         // aplica el saldo nou al compte que toqui ara, i al de l'altre costat.
         ledger.linkAndApplyToBalance(existing, existing.getAccount());
+        // Canviar-ne la data no vol dir que s'hagi mirat la categoria.
+        if (categoryBefore == null || !categoryBefore.getId().equals(existing.getCategory().getId())) {
+            CategoryMemory.decidedByUser(List.of(existing));
+        }
         transactionRepository.save(existing);
 
         eventPublisher.publishEvent(new TransactionsChanged());
@@ -556,6 +564,7 @@ public class TransactionController {
     @Transactional
     public ResponseEntity<?> confirmUpload(@RequestBody List<Transaction> confirmedTransactions) {
         try {
+            CategoryMemory.decidedByUser(confirmedTransactions);
             StatementImportService.Result result = statementImport.confirm(confirmedTransactions);
             if (result.saved() == 0) {
                 return ResponseEntity.ok(Map.of(

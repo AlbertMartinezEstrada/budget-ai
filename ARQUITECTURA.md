@@ -215,6 +215,18 @@ hash y va y vuelve de la pantalla de revisión, porque al confirmar se recalcula
 La primera no lo lleva, así que lo ya importado conserva su hash. Con el mismo
 saldo sí son la misma línea repetida, y se descarta.
 
+### Lo que se recuerda de cada comercio
+
+Antes cada extracto empezaba de cero, y lo que la IA clasificaba mal había que
+corregirlo cada mes. `CategoryMemory` busca qué categoría puso el usuario las otras
+veces y manda sobre la IA. Reconoce el comercio por el concepto del banco sin lo que
+cambia cada vez (fechas, tarjeta, número de operación) y, si no, por el nombre de la
+empresa. Un «BIZUM» sin nombre no es ningún comercio y no enseña nada.
+
+Mira las seis últimas decisiones: un solo cambio es una corrección y vale la última;
+más de uno, o dos distintas en el mismo extracto, es una tienda donde se compra de
+todo y se pregunta, salvo que las tres últimas coincidan.
+
 ### Qué puede decidir la IA, y qué no
 
 Gemini recibe la lista de movimientos (con `ChatClient`, de Spring AI) y devuelve

@@ -31,8 +31,8 @@ docker compose logs -f backend        # logs
 scripts\backup.bat                    # copia de la base de datos (backup.sh fuera de Windows)
 scripts/migrate.sh                    # aplica las migraciones pendientes (copia antes; --estat para ver cuáles)
 
-cd backend-java && ./gradlew test              # 364 unitarios, sin Docker
-cd backend-java && ./gradlew integrationTest   # 292, requieren Docker
+cd backend-java && ./gradlew test              # 370 unitarios, sin Docker
+cd backend-java && ./gradlew integrationTest   # 293, requieren Docker
 cd frontend && npm test                        # 160
 cd frontend && npm run test:navegador          # todas las vistas en un navegador (ver abajo)
 ```
@@ -398,6 +398,20 @@ no se ven:
   `EnableBankingKey`. Ningún mensaje de error ni log la repite, ni tampoco lo que
   responde el banco. Los tests usan `support/FakeEnableBanking`: nunca se llama al
   de verdad.
+
+**Lo que el usuario decide para un comercio se recuerda** (`CategoryMemory`), en los
+CSV y en los bancos conectados. Sale de los movimientos guardados, no de una tabla
+aparte, y el orden es: IA, después esta memoria, después las reglas.
+
+- Solo aprende de `categoria_decidida`: confirmar un extracto, apuntar un
+  movimiento o corregir su categoría. **Nunca de lo que la IA guardó sola**: un
+  error suyo se repetiría para siempre. Si añades otra forma de elegir categoría,
+  llama a `CategoryMemory.decidedByUser`.
+- Una corrección manda desde ese momento. Si un comercio va a varias categorías, no
+  se adivina: queda como dudoso.
+
+La revisión enseña de entrada **solo lo dudoso** (`needsLook`); lo demás está a un
+clic y se confirma igual. No escondas ahí nada que salga desmarcado.
 
 Las **reglas de importación** (`import_rules`) miran el concepto original y
 marcan solos los movimientos que no deben contar. Se aplican **después** de la

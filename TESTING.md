@@ -107,6 +107,13 @@ mateix dia no. Dels ja desats: els tres casos que fan parell, i els que no han d
 fer soroll (dues línies del mateix fitxer, un altre compte, un altre dia, dues
 empreses desconegudes).
 
+### `CategoryMemoryTest`
+
+El que es recorda de cada comerç: que les dates i els números no el facin semblar un
+altre, que mani sobre la IA, que una correcció valgui des d'aquell moment, que una
+botiga on es compra de tot es pregunti i que un «BIZUM» sense nom no ensenyi res. Que
+només s'aprèn del que decideix l'usuari ho comprova `ConfirmUploadIntegrationTest`.
+
 ### `BankStatementReaderTest` i `EnableBankingKeyTest`
 
 Què es treu de cada línea d'un banc connectat: el sentit surt de l'indicador i no
